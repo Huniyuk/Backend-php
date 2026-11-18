@@ -12,9 +12,11 @@ interface AuthServiceInterface
 
     public function logout(User $user): bool;
 
-    public function verifyEmail(string $id, string $hash): array;
-
-    public function resendVerificationEmail(User $user): array;
-
     public function changePassword(User $user, array $data): void;
+
+    public function forgotPassword(string $email): array;
+
+    public function verifyResetOtp(string $email, string $otp): array;
+
+    public function resetPassword(array $data): array;
 }

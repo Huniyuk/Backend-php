@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ChangePasswordRequest;
+use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
-use App\Http\Requests\Auth\ChangePasswordRequest;
+use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\VerifyResetOtpRequest;
 use App\Http\Resources\Auth\UserResource;
 use App\Services\Contracts\Auth\AuthServiceInterface;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +25,7 @@ class AuthController extends Controller
         $result = $this->authService->register($request->validated());
 
         return response()->json([
-            'message' => 'Registrasi berhasil. Silakan cek email Anda untuk verifikasi.',
+            'message' => 'Registrasi berhasil.',
             'data'    => [
                 'user'  => new UserResource($result['user']),
                 'token' => $result['token'],
@@ -60,24 +63,6 @@ class AuthController extends Controller
         ], 200);
     }
 
-    public function verifyEmail(Request $request, string $id, string $hash): JsonResponse
-    {
-        $result = $this->authService->verifyEmail($id, $hash);
-
-        return response()->json([
-            'message' => $result['message'],
-        ], $result['status']);
-    }
-
-    public function resendVerification(Request $request): JsonResponse
-    {
-        $result = $this->authService->resendVerificationEmail($request->user());
-
-        return response()->json([
-            'message' => $result['message'],
-        ], $result['status']);
-    }
-
     public function changePassword(ChangePasswordRequest $request): JsonResponse
     {
         $this->authService->changePassword($request->user(), $request->validated());
@@ -85,5 +70,35 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Password berhasil diubah. Silakan login ulang.',
         ], 200);
+    }
+
+    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
+    {
+        $result = $this->authService->forgotPassword($request->validated('email'));
+
+        return response()->json([
+            'message' => $result['message'],
+        ], $result['status']);
+    }
+
+    public function verifyResetOtp(VerifyResetOtpRequest $request): JsonResponse
+    {
+        $result = $this->authService->verifyResetOtp(
+            $request->validated('email'),
+            $request->validated('otp')
+        );
+
+        return response()->json([
+            'message' => $result['message'],
+        ], $result['status']);
+    }
+
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
+    {
+        $result = $this->authService->resetPassword($request->validated());
+
+        return response()->json([
+            'message' => $result['message'],
+        ], $result['status']);
     }
 }

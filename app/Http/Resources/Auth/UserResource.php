@@ -10,12 +10,11 @@ class UserResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'             => $this->id,
-            'name'           => $this->name,
-            'email'          => $this->email,
-            'role'           => $this->getRoleNames()->first(),
-            'email_verified' => $this->hasVerifiedEmail(),
-            'created_at'     => $this->created_at?->toISOString(),
+            'id'         => $this->id,
+            'name'       => $this->name,
+            'email'      => $this->email,
+            'role'       => $this->getRoleNames()->first(),
+            'created_at' => $this->created_at?->toISOString(),
         ];
     }
 }

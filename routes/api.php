@@ -1,29 +1,53 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\KostController;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
-
-
-Route::post('/tambah_kost', [KostController::class, 'store']);
+/*
+|--------------------------------------------------------------------------
+| 1. AUTHENTICATION (SEMUA ROUTE AUTH SATU TEMPAT)
+|--------------------------------------------------------------------------
+*/
 Route::prefix('auth')->group(function () {
+    // Publik (Belum Login)
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
+    Route::post('/verify-reset-otp', [AuthController::class, 'verifyResetOtp']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
+    // Butuh Token (Sudah Login)
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::put('/change-password', [AuthController::class, 'changePassword']);
-        Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
-            ->middleware('throttle:6,1')
-            ->name('verification.send');
     });
 });
 
-Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
-    ->middleware('signed')
-    ->name('verification.verify');
+/*
+|--------------------------------------------------------------------------
+| 2. ROUTE KHUSUS ADMIN (role:admin)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
+    // Manajemen user & sistem oleh admin akan diletakkan di sini
+});
+
+/*
+|--------------------------------------------------------------------------
+| 3. ROUTE KHUSUS OWNER KOS (role:owner_kos)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'role:owner_kos'])->prefix('owner')->group(function () {
+    Route::post('/tambah_kost', [KostController::class, 'store']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| 4. ROUTE KHUSUS PENGHUNI KOS (role:penghuni_kos)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'role:penghuni_kos'])->prefix('penghuni')->group(function () {
+    // Fitur penghuni kos (booking, riwayat sewa, dsb)
+});
