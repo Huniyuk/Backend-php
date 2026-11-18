@@ -15,4 +15,6 @@ interface AuthServiceInterface
     public function verifyEmail(string $id, string $hash): array;
 
     public function resendVerificationEmail(User $user): array;
+
+    public function changePassword(User $user, array $data): void;
 }

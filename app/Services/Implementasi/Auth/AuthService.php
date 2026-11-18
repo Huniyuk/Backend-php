@@ -18,12 +18,11 @@ class AuthService implements AuthServiceInterface
 
     public function register(array $data): array
     {
-        $role = $data['role'];
-        unset($data['role'], $data['password_confirmation']);
+        unset($data['password_confirmation']);
 
         $user = $this->authRepository->createUser($data);
 
-        $user->assignRole($role);
+        $user->assignRole(\App\Enums\RoleName::PENGHUNI_KOS);
 
         event(new Registered($user));
 
@@ -98,5 +97,14 @@ class AuthService implements AuthServiceInterface
             'status'  => 200,
             'message' => 'Link verifikasi baru telah dikirim ke email Anda.',
         ];
+    }
+
+    public function changePassword(User $user, array $data): void
+    {
+        $user->update([
+            'password' => $data['password'],
+        ]);
+
+        $user->tokens()->delete();
     }
 }

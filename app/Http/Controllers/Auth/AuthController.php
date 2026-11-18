@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Resources\Auth\UserResource;
 use App\Services\Contracts\Auth\AuthServiceInterface;
 use Illuminate\Http\JsonResponse;
@@ -75,5 +76,14 @@ class AuthController extends Controller
         return response()->json([
             'message' => $result['message'],
         ], $result['status']);
+    }
+
+    public function changePassword(ChangePasswordRequest $request): JsonResponse
+    {
+        $this->authService->changePassword($request->user(), $request->validated());
+
+        return response()->json([
+            'message' => 'Password berhasil diubah. Silakan login ulang.',
+        ], 200);
     }
 }
