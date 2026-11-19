@@ -26,7 +26,14 @@ class KostRequest extends FormRequest
 
             'nama_kost' => 'required|max:15|string',
             'jumlah_kamar' => 'required|integer',
-            'status_kamar' => 'required|string'
+            'status_kamar' => 'required|string',
+            'alamat' => 'required|string',
+            'harga' => 'required|integer|min:0',
+            'deskripsi' => 'required|string',
+            'status_verifikasi' => 'required|string',
+            'catatan_admin' => 'required|string',
+            'foto_kost' => 'required|string',
+            'kategori_id' => 'required|integer'
             //
         ];
     }
@@ -43,7 +50,16 @@ class KostRequest extends FormRequest
             'jumlah_kamar.integer' => 'jumlah kamar harus berupa angka',
 
             'status_kamar.required' => 'status kamar harus diisi',
-            'status_kamar.string' => 'status kamar harus berupa huruf'
+            'status_kamar.string' => 'status kamar harus berupa huruf',
+            'alamat.required' => 'alamat harus diisi',
+            'alamat.string' => 'alamat harus berupa huruf',
+
+            'harga.required' => 'harga harus diisi',
+            'harga.integer' => 'harga harus berupa angka',
+
+            'deskripsi.required' => 'deskripsi harus diisi',
+            'deskripsi.string' => 'deskripsi tidak boleh angka semua',
+            
 
         ];
 

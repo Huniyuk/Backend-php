@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\KostController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\KategoriController;
 
 /*
 |--------------------------------------------------------------------------
@@ -31,6 +32,10 @@ Route::prefix('auth')->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get("/lihat_semua", [KostController::class, 'viewAll']);
+    Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
+    Route::patch('/ubah_kost',[KostController::class, 'update']);
+    Route::delete('/hapus_kost/{id}',[KostController::class, 'delete']);
     // Manajemen user & sistem oleh admin akan diletakkan di sini
 });
 
@@ -41,6 +46,11 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
 */
 Route::middleware(['auth:sanctum', 'role:owner_kos'])->prefix('owner')->group(function () {
     Route::post('/tambah_kost', [KostController::class, 'store']);
+    Route::post('/tambah_kategori', [KategoriController::class, 'store']);
+    Route::get("/lihat_semua", [KostController::class, 'viewAll']);
+    Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
+    Route::patch('/ubah_kost',[KostController::class, 'update']);
+    Route::delete('/hapus_kost/{id}',[KostController::class, 'delete']);
 });
 
 /*
@@ -49,5 +59,7 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])->prefix('owner')->group(fu
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth:sanctum', 'role:penghuni_kos'])->prefix('penghuni')->group(function () {
+    Route::get("/lihat_semua", [KostController::class, 'viewAll']);
+    Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
     // Fitur penghuni kos (booking, riwayat sewa, dsb)
 });

@@ -37,13 +37,117 @@ class KostController extends Controller
             return ResponseHandler::error(
 
                 "kost gagal ditambahkan",
-                $data_kost
-
 
             );
 
         }
 
     }
+
+    public function viewAll() {
+
+    try {
+
+        $data_semua_kost = $this->kostservices->lihat_semua();
+
+        return ResponseHandler::success(
+
+            "semua kost",
+            new KostResource($data_semua_kost)
+
+        );
+
+    }catch (Throwable $e) {
+
+
+        return ResponseHandler::error(
+            "gagal melihat semua kost",
+            
+
+        );
+
+    }
+
+    }
+
+    public function viewKost($id) {
+
+        try {
+
+            $data_kost = $this->kostservices->lihat_kost($id);
+
+            return ResponseHandler::success(
+
+                "data berhasil ditampilkan",
+                new KostResource($data_kost)
+
+            );
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                "gagal melihat data kost"
+
+            );
+
+
+        }
+
+    }
+
+
+    public function update(KostRequest $request) {
+
+        try {
+
+            $data_kost = $this->kostservices->ubah_kost($request->validated());
+
+
+            return ResponseHandler::success(
+
+                "berhasil mengubah kost",
+                new KostResource($data_kost)
+            );
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                'gagal mengubah kost'
+
+            );
+
+        }
+
+    }
+
+
+    public function delete($id) {
+
+        try {
+            $data_kost = $this->kostservices->hapus_kost($id);
+
+
+            return ResponseHandler::success(
+
+                "data kost berhasil dihapus",
+                $data_kost
+
+            );
+
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                "data kost gagal dihapus"
+
+            );
+
+        }
+
+    }
+
     //
 }

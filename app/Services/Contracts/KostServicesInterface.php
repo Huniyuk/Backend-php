@@ -7,6 +7,11 @@
 
         public function tambah_kost(array $data);
 
+        public function lihat_semua();
+
+        public function lihat_kost($id);
+
+        public function hapus_kost($id);
     }
 
 
