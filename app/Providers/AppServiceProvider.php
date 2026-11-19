@@ -15,7 +15,9 @@ use Illuminate\Support\ServiceProvider;
 use App\Services\Contracts\KostServicesInterface;
 use App\Services\Implementasi\Admin\UserManagementService;
 use App\Repositories\Contracts\KategoriRepositoryInterface;
-
+use App\Repositories\Implementasi\KategoriRepository;
+use App\Services\Contracts\KategoriServiceInterface;
+use App\Services\Implementasi\KategoriService;
 use App\Services\Implementasi\KostServices;
 
 class AppServiceProvider extends ServiceProvider
@@ -26,10 +28,18 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(
             KostRepositoryInterface::class,
             KostRepository::class,
-
         );
         $this->app->bind(
-            KategoriRepositoryInterface::class
+            KostServicesInterface::class,
+            KostServices::class,
+        );
+        $this->app->bind(
+            KategoriRepositoryInterface::class,
+            KategoriRepository::class,
+        );
+        $this->app->bind(
+            KategoriServiceInterface::class,
+            KategoriService::class,
         );
         //
         $this->app->bind(AuthRepositoryInterface::class, AuthRepository::class);

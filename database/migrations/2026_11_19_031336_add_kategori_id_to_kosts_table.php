@@ -12,9 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('kosts', function (Blueprint $table) {
-
-            $table->foreignUlid('kategori_id')->constrained('kategori')->cascadeOnDelete();
-            //
+            $table->foreignUuid('kategori_id')->nullable()->constrained('kategori', 'kategori_id')->cascadeOnDelete();
         });
     }
 
@@ -24,7 +22,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('kosts', function (Blueprint $table) {
-            //
+            $table->dropForeign(['kategori_id']);
+            $table->dropColumn('kategori_id');
         });
     }
 };

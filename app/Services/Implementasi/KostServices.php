@@ -41,9 +41,12 @@
 
         public function ubah_kost(array $data) {
 
-            $data_kategori = $this->kategoriRepository->viewKategoriByname($data['nama_kategori']);
-
-            $data['nama_kategori'] = $data_kategori->kategori_id;
+            if (!empty($data['nama_kategori'])) {
+                $data_kategori = $this->kategoriRepository->viewKategoriByname($data['nama_kategori']);
+                if ($data_kategori) {
+                    $data['kategori_id'] = $data_kategori->kategori_id;
+                }
+            }
 
             return $this->kostRepository->update_kost($data);
 

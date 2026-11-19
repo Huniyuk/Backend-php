@@ -53,7 +53,7 @@ class KostController extends Controller
         return ResponseHandler::success(
 
             "semua kost",
-            new KostResource($data_semua_kost)
+            KostResource::collection($data_semua_kost)
 
         );
 

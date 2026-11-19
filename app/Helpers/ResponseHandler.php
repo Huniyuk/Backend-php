@@ -16,9 +16,9 @@ class ResponseHandler
     public static function error($message, $code = 400, $data = null)
     {
         return response()->json([
-            'error' => false,
+            'success' => false,
             'message' => $message,
-
+            'data' => $data,
         ], $code);
     }
 }

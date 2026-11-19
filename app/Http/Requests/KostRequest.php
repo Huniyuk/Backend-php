@@ -23,18 +23,20 @@ class KostRequest extends FormRequest
     public function rules(): array
     {
         return [
-
-            'nama_kost' => 'required|max:15|string',
+            'kost_id' => 'nullable|string',
+            'id' => 'nullable|string',
+            'nama_kost' => 'required|max:100|string',
             'jumlah_kamar' => 'required|integer',
             'status_kamar' => 'required|string',
-            'alamat' => 'required|string',
-            'harga' => 'required|integer|min:0',
-            'deskripsi' => 'required|string',
-            'status_verifikasi' => 'required|string',
-            'catatan_admin' => 'required|string',
-            'foto_kost' => 'required|string',
-            'kategori_id' => 'required|integer'
-            //
+            'alamat' => 'nullable|string',
+            'harga' => 'nullable|integer|min:0',
+            'deskripsi' => 'nullable|string',
+            'status_verifikasi' => 'nullable|string',
+            'catatan_admin' => 'nullable|string',
+            'foto_kost' => 'nullable|string',
+            'kategori_id' => 'nullable|string',
+            'nama_kategori' => 'nullable|string',
+            'sisa_kamar' => 'nullable|integer',
         ];
     }
 
