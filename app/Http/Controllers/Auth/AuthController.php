@@ -8,6 +8,8 @@ use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\UpdateProfileRequest;
+use App\Http\Requests\Auth\VerifyOtpRequest;
 use App\Http\Requests\Auth\VerifyResetOtpRequest;
 use App\Http\Resources\Auth\UserResource;
 use App\Services\Contracts\Auth\AuthServiceInterface;
@@ -100,5 +102,41 @@ class AuthController extends Controller
         return response()->json([
             'message' => $result['message'],
         ], $result['status']);
+    }
+
+    public function sendSecurityOtp(Request $request): JsonResponse
+    {
+        $result = $this->authService->sendSecurityOtp($request->user());
+
+        return response()->json([
+            'message' => $result['message'],
+        ], $result['status']);
+    }
+
+    public function verifySecurityOtp(VerifyOtpRequest $request): JsonResponse
+    {
+        $result = $this->authService->verifySecurityOtp(
+            $request->user(),
+            $request->validated('otp')
+        );
+
+        return response()->json([
+            'message'            => $result['message'],
+            'expires_in_minutes' => $result['expires_in_minutes'],
+        ], $result['status']);
+    }
+
+    public function updateProfile(UpdateProfileRequest $request): JsonResponse
+    {
+        $user = $this->authService->updateProfile(
+            $request->user(),
+            $request->validated(),
+            $request->file('avatar')
+        );
+
+        return response()->json([
+            'message' => 'Profil berhasil diperbarui.',
+            'data'    => new UserResource($user),
+        ], 200);
     }
 }

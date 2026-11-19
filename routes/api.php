@@ -21,7 +21,18 @@ Route::prefix('auth')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
-        Route::put('/change-password', [AuthController::class, 'changePassword']);
+
+        // Edit Profil (Bisa langsung tanpa perlu OTP)
+        Route::match(['put', 'post'], '/profile', [AuthController::class, 'updateProfile']);
+
+        // OTP Verifikasi Khusus Ubah Password
+        Route::post('/otp/send', [AuthController::class, 'sendSecurityOtp']);
+        Route::post('/otp/verify', [AuthController::class, 'verifySecurityOtp']);
+
+        // Ubah Password (Wajib Lolos Verifikasi OTP)
+        Route::middleware('otp.verified')->group(function () {
+            Route::put('/change-password', [AuthController::class, 'changePassword']);
+        });
     });
 });
 
