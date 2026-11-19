@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\KostController;
 use Illuminate\Support\Facades\Route;
@@ -47,7 +48,12 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
     Route::patch('/ubah_kost',[KostController::class, 'update']);
     Route::delete('/hapus_kost/{id}',[KostController::class, 'delete']);
-    // Manajemen user & sistem oleh admin akan diletakkan di sini
+    // Manajemen Pengguna
+    Route::get('/users', [UserController::class, 'index']);
+    Route::get('/users/{user}', [UserController::class, 'show']);
+    Route::post('/users', [UserController::class, 'store']);
+    Route::match(['put', 'post'], '/users/{user}', [UserController::class, 'update']);
+    Route::delete('/users/{user}', [UserController::class, 'destroy']);
 });
 
 /*
