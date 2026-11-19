@@ -3,6 +3,7 @@
 namespace App\Services\Contracts\Auth;
 
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 
 interface AuthServiceInterface
 {
@@ -19,4 +20,10 @@ interface AuthServiceInterface
     public function verifyResetOtp(string $email, string $otp): array;
 
     public function resetPassword(array $data): array;
+
+    public function sendSecurityOtp(User $user): array;
+
+    public function verifySecurityOtp(User $user, string $otp): array;
+
+    public function updateProfile(User $user, array $data, ?UploadedFile $avatar = null): User;
 }

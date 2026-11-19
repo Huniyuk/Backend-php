@@ -22,6 +22,7 @@
 
             $getinput = [
 
+                'user_id' => $data['user_id'] ?? auth()->id(),
                 'nama_kost' => $data['nama_kost'],
                 'jumlah_kamar' => $data['jumlah_kamar'],
                 'status_kamar' => $data['status_kamar'],
