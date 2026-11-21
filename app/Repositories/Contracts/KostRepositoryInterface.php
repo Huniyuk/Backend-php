@@ -13,6 +13,9 @@
         public function update_kost(array $data);
 
         public function delete_kost($id);
+
+        public function filter(array $data);
+    
     }
 
 

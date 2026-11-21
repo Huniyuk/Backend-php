@@ -16,4 +16,16 @@ class Kategori extends Model
     protected $fillable = [
         "nama_kategori",
     ];
+
+
+
+    public function kosts() {
+
+        return $this->hasMany(
+            Kost::class,
+            'kategori_id',
+            'kategori_id'
+        );
+
+    }
 }

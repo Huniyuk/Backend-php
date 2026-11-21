@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
+use App\Http\Resources\DetailkostResource;
 use App\Services\Implementasi\KostServices;
 use App\Http\Resources\KostResource;
 use App\Http\Requests\KostRequest;
+use Illuminate\Foundation\Http\FormRequest;
 use Throwable;
 
 class KostController extends Controller
@@ -36,7 +38,7 @@ class KostController extends Controller
 
             return ResponseHandler::error(
 
-                "kost gagal ditambahkan",
+                $e->getMessage()
 
             );
 
@@ -61,7 +63,7 @@ class KostController extends Controller
 
 
         return ResponseHandler::error(
-            "gagal melihat semua kost",
+            $e->getMessage()
             
 
         );
@@ -93,6 +95,65 @@ class KostController extends Controller
 
 
         }
+
+    }
+
+
+    public function viewDetail($id) {
+
+           try {
+
+            $data_kost = $this->kostservices->lihat_kost($id);
+
+            return ResponseHandler::success(
+
+                "data berhasil ditampilkan",
+                new DetailkostResource($data_kost)
+
+            );
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                "gagal melihat data kost"
+
+            );
+
+
+        }
+
+
+    }
+
+
+    public function viewDetailAll() {
+
+
+        
+    try {
+
+        $data_semua_kost = $this->kostservices->lihat_semua();
+
+        return ResponseHandler::success(
+
+            "semua kost",
+            DetailkostResource::collection($data_semua_kost)
+
+        );
+
+    }catch (Throwable $e) {
+
+
+        return ResponseHandler::error(
+            "gagal melihat semua kost",
+            
+
+        );
+
+    }
+
+
 
     }
 
@@ -142,6 +203,41 @@ class KostController extends Controller
             return ResponseHandler::error(
 
                 "data kost gagal dihapus"
+
+            );
+
+        }
+
+    }
+
+
+    public function filterKost(FormRequest $request) {
+
+        try {
+
+            $kost = $this->kostservices->filter_kost($request->only([
+
+                'harga_min',
+                'harga_max',
+                'alamat',
+                'nama_kategori'
+
+            ]));
+
+
+            return ResponseHandler::success(
+
+                "data berhasil difilter",
+                 KostResource::collection($kost)
+
+            );
+
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                $e->getMessage()
 
             );
 
