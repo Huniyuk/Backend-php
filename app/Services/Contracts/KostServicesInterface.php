@@ -12,6 +12,8 @@
         public function lihat_kost($id);
 
         public function hapus_kost($id);
+
+        public function filter_kost(array $data);
     }
 
 

@@ -23,6 +23,10 @@ use App\Repositories\Implementasi\KategoriRepository;
 use App\Services\Contracts\KategoriServiceInterface;
 use App\Services\Implementasi\KategoriService;
 use App\Services\Implementasi\KostServices;
+use App\Repositories\Contracts\FasilitasRepositoryInterface;
+use App\Repositories\Implementasi\FasilitasRepository;
+use App\Services\Contracts\FasilitasServiceInterface;
+use App\Services\Implementasi\FasilitasService;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -44,6 +48,18 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(
             KategoriServiceInterface::class,
             KategoriService::class,
+        );
+
+        $this->app->bind(
+            FasilitasRepositoryInterface::class,
+            FasilitasRepository::class
+        );
+
+        $this->app->bind(
+
+            FasilitasServiceInterface::class,
+            FasilitasService::class
+
         );
         //
         $this->app->bind(AuthRepositoryInterface::class, AuthRepository::class);

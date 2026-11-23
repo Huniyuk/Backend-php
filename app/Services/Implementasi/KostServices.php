@@ -59,6 +59,13 @@
 
         }
 
+        public function filter_kost(array $data) {
+            
+
+            return $this->kostRepository->filter($data);
+
+        }
+
     }
 
 
