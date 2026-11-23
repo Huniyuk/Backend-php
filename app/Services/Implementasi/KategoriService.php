@@ -21,9 +21,21 @@
 
         return $this->kategoriRepository->create_kategori($data);
 
-
-
         
+    }
+
+    public function lihat_kategoriKost($data) {
+
+        $data = $this->kategoriRepository->viewKategoriKost($data);
+
+        if ($data->isEmpty()) {
+
+            throw new \Exception('kost masih belum ada');
+
+        }
+
+        return $data;
+
     }
 
     }

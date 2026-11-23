@@ -7,6 +7,7 @@
     use App\Models\Fasilitas;
     use App\Models\FasilitasKost;
     use App\Models\Kategori;
+    use App\Models\KategoriKost;
     use App\Repositories\Contracts\KostRepositoryInterface;
     use App\Repositories\Implementasi\KategoriRepository;
 
@@ -25,6 +26,7 @@
 
             $data_fasilitas = !empty($data['nama_fasilitas']) ? Fasilitas::where('nama_fasilitas', $data['nama_fasilitas'])->first() : null;
             $data_kategori = !empty($data['nama_kategori']) ? Kategori::where('nama_kategori', $data['nama_kategori'])->first() : null;
+            $kategoriId = $data['kategori_id'] ?? $data_kategori?->kategori_id ?? null;
 
             $getinput = [
                 'user_id' => $data['user_id'] ?? auth()->id(),
@@ -37,7 +39,7 @@
                 'status_verifikasi' => $data['status_verifikasi'] ?? 'pending',
                 'catatan_admin' => $data['catatan_admin'] ?? null,
                 'foto_kost' => $data['foto_kost'] ?? null,
-                'kategori_id' => $data['kategori_id'] ?? $data_kategori?->kategori_id ?? null,
+                'kategori_id' => $kategoriId,
                 'sisa_kamar' => $data['sisa_kamar'] ?? null,
             ];
 
@@ -49,6 +51,14 @@
                     'fasilitas_id' => $data_fasilitas->fasilitas_id,
                 ];
                 FasilitasKost::create($inputFasilitas);
+            }
+
+            if ($kategoriId) {
+                $inputKategori = [
+                    'kategori_id' => $kategoriId,
+                    'kost_id' => $data_kost->kost_id,
+                ];
+                KategoriKost::create($inputKategori);
             }
 
             return $data_kost;

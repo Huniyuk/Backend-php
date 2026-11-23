@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use App\Services\Implementasi\KategoriService;
 use App\Http\Requests\KategoriRequest;
 use App\Helpers\ResponseHandler;
+use App\Http\Resources\DetailkostResource;
 use Throwable;
 
 class KategoriController extends Controller
@@ -35,7 +37,37 @@ class KategoriController extends Controller
         }catch(Throwable $e) {
 
             return ResponseHandler::error(
-                "gagal menambahkan kategori"
+                $e->getMessage()
+
+            );
+
+        }
+    }
+
+
+    public function viewKategoriKost(FormRequest $request) {
+
+        try {
+
+            $data_kost = $this->kategoriService->lihat_kategoriKost($request->only([
+                'nama_kategori'
+            ]));
+
+            
+            return ResponseHandler::success(
+
+                'ini bagian data kost berikut',
+                DetailkostResource::collection($data_kost)
+                
+
+            );
+
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                    $e->getMessage()
 
             );
 
@@ -43,6 +75,8 @@ class KategoriController extends Controller
 
 
 
+
     }
+
     //
 }

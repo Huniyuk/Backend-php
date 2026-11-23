@@ -33,6 +33,10 @@ use App\Repositories\Contracts\FasilitasRepositoryInterface;
 use App\Repositories\Implementasi\FasilitasRepository;
 use App\Services\Contracts\FasilitasServiceInterface;
 use App\Services\Implementasi\FasilitasService;
+use App\Repositories\Contracts\UlasanRepositoryInterface;
+use App\Repositories\Implementasi\UlasanRepository;
+use App\Services\Contracts\UlasanServiceInterface;
+use App\Services\Implementasi\UlasanService;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -67,6 +71,23 @@ class AppServiceProvider extends ServiceProvider
             FasilitasService::class
 
         );
+
+        
+        $this->app->bind(
+
+            UlasanRepositoryInterface::class,
+            UlasanRepository::class
+
+        );
+
+        $this->app->bind(
+
+            UlasanServiceInterface::class,
+            UlasanService::class
+
+        );
+
+
         //
         $this->app->bind(AuthRepositoryInterface::class, AuthRepository::class);
         $this->app->bind(AuthServiceInterface::class, AuthService::class);

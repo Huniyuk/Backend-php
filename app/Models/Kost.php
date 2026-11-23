@@ -47,6 +47,22 @@ class Kost extends Model
         );
     }
 
+
+    public function kategori_kost() {
+
+        return $this->belongsToMany(
+
+            Kategori::class,
+            'kategori_kost',
+            'kost_id',
+            'kategori_id'
+
+        );
+
+    }
+
+
+
     public function fasilitas() {
 
         return $this->belongsToMany(
