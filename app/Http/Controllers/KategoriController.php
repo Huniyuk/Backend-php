@@ -37,7 +37,7 @@ class KategoriController extends Controller
         }catch(Throwable $e) {
 
             return ResponseHandler::error(
-                "gagal menambahkan kategori"
+                $e->getMessage()
 
             );
 

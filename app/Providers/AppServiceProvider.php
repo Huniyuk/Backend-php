@@ -5,12 +5,16 @@ namespace App\Providers;
 use App\Repositories\Contracts\Admin\UserManagementRepositoryInterface;
 use App\Repositories\Contracts\Auth\AuthRepositoryInterface;
 use App\Repositories\Contracts\KostRepositoryInterface;
+use App\Repositories\Contracts\LaporanKerusakanRepositoryInterface;
 use App\Repositories\Implementasi\Admin\UserManagementRepository;
 use App\Repositories\Implementasi\Auth\AuthRepository;
 use App\Repositories\Implementasi\KostRepository;
+use App\Repositories\Implementasi\LaporanKerusakanRepository;
 use App\Services\Contracts\Admin\UserManagementServiceInterface;
 use App\Services\Contracts\Auth\AuthServiceInterface;
+use App\Services\Contracts\LaporanKerusakanServiceInterface;
 use App\Services\Implementasi\Auth\AuthService;
+use App\Services\Implementasi\LaporanKerusakanService;
 use Illuminate\Support\ServiceProvider;
 use App\Services\Contracts\KostServicesInterface;
 use App\Services\Implementasi\Admin\UserManagementService;
@@ -83,6 +87,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AuthServiceInterface::class, AuthService::class);
         $this->app->bind(UserManagementRepositoryInterface::class, UserManagementRepository::class);
         $this->app->bind(UserManagementServiceInterface::class, UserManagementService::class);
+        $this->app->bind(LaporanKerusakanRepositoryInterface::class, LaporanKerusakanRepository::class);
+        $this->app->bind(LaporanKerusakanServiceInterface::class, LaporanKerusakanService::class);
     }
 
     public function boot(): void

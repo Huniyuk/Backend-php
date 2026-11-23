@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Kost extends Model
 {
@@ -79,6 +80,15 @@ class Kost extends Model
             User::class,
             'user_id',
             'id'
+        );
+    }
+
+    public function laporanKerusakans(): HasMany
+    {
+        return $this->hasMany(
+            LaporanKerusakan::class,
+            'kost_id',
+            'kost_id'
         );
     }
 }
