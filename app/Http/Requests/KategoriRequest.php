@@ -24,7 +24,8 @@ class KategoriRequest extends FormRequest
     {
         return [
 
-            'nama_kategori' => 'required|string'
+            'nama_kategori' => 'required|string',
+            'deskripsi' => 'required|string'
 
             //
         ];
@@ -36,7 +37,9 @@ class KategoriRequest extends FormRequest
         return [
 
             'nama_kategori.required' => 'nama harus diisi',
-            'nama_kategori.string' => 'nama haris berupa huruf'
+            'nama_kategori.string' => 'nama haris berupa huruf',
+            'deskripsi.required' => 'deskirpsi harus diisi',
+            'deskripsi.string' => 'deskripsi harus berupa huruf'
 
         ];
 

@@ -3,6 +3,7 @@
     namespace App\Repositories\Implementasi;
 
     use App\Models\Kategori;
+    use App\Models\Kost;
     use App\Repositories\Contracts\KategoriRepositoryInterface;
 
 
@@ -13,7 +14,8 @@
 
             $getinput = [
 
-                "nama_kategori" => $data['nama_kategori']
+                "nama_kategori" => $data['nama_kategori'],
+                "deskripsi" => $data['deskripsi']
 
             ];
 
@@ -25,6 +27,23 @@
         public function viewKategoriByname($nama) {
 
             return Kategori::where("nama_kategori",$nama)->first();
+
+        }
+
+
+        public function viewKategoriKost($data) {
+
+            return Kost::with('kategori')->when($data,function ($query) use ($data) {
+                
+                $query->whereHas('kategori', function ($q) use ($data) {
+
+                    $q->where('nama_kategori', $data);
+
+                });
+
+            })
+
+            ->paginate(10);
 
         }
 

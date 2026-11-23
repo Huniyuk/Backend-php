@@ -7,6 +7,7 @@
     use App\Models\Fasilitas;
     use App\Models\FasilitasKost;
     use App\Models\Kategori;
+    use App\Models\KategoriKost;
     use App\Repositories\Contracts\KostRepositoryInterface;
     use App\Repositories\Implementasi\KategoriRepository;
 
@@ -51,6 +52,15 @@
             ];
 
             FasilitasKost::create($inputFasilitas);
+
+            $inputKategori = [
+
+                'kategori_id' => $data_kategori->kategori_id,
+                'kost_id' => $data_kost->kost_id
+
+            ];
+
+            KategoriKost::create($inputKategori);
 
             return $data_kost;
         }
