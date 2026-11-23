@@ -27,12 +27,14 @@ class Kost extends Model
         'catatan_admin',
         'foto_kost',
         'kategori_id',
+        'sisa_kamar',
     ];
 
     protected function casts(): array
     {
         return [
             'jumlah_kamar' => 'integer',
+            'sisa_kamar' => 'integer',
         ];
     }
 
@@ -71,6 +73,15 @@ class Kost extends Model
     {
         return $this->hasMany(
             LaporanKerusakan::class,
+            'kost_id',
+            'kost_id'
+        );
+    }
+
+    public function tagihanSewas(): HasMany
+    {
+        return $this->hasMany(
+            TagihanSewa::class,
             'kost_id',
             'kost_id'
         );

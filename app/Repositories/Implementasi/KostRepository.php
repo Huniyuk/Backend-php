@@ -23,8 +23,8 @@
 
         public function create_kost(array $data) {
 
-            $data_fasilitas = Fasilitas::where('nama_fasilitas',$data['nama_fasilitas'])->first();
-            $data_kategori = Kategori::where('nama_kategori', $data['nama_kategori'])->first();
+            $data_fasilitas = !empty($data['nama_fasilitas']) ? Fasilitas::where('nama_fasilitas', $data['nama_fasilitas'])->first() : null;
+            $data_kategori = !empty($data['nama_kategori']) ? Kategori::where('nama_kategori', $data['nama_kategori'])->first() : null;
 
             $getinput = [
                 'user_id' => $data['user_id'] ?? auth()->id(),
@@ -37,20 +37,19 @@
                 'status_verifikasi' => $data['status_verifikasi'] ?? 'pending',
                 'catatan_admin' => $data['catatan_admin'] ?? null,
                 'foto_kost' => $data['foto_kost'] ?? null,
-                'kategori_id' => $data_kategori->kategori_id ?? null,
+                'kategori_id' => $data['kategori_id'] ?? $data_kategori?->kategori_id ?? null,
                 'sisa_kamar' => $data['sisa_kamar'] ?? null,
             ];
 
             $data_kost = Kost::create($getinput);
 
-            $inputFasilitas = [
-
-                'kost_id' => $data_kost->kost_id,
-                'fasilitas_id' => $data_fasilitas->fasilitas_id
-
-            ];
-
-            FasilitasKost::create($inputFasilitas);
+            if ($data_fasilitas) {
+                $inputFasilitas = [
+                    'kost_id' => $data_kost->kost_id,
+                    'fasilitas_id' => $data_fasilitas->fasilitas_id,
+                ];
+                FasilitasKost::create($inputFasilitas);
+            }
 
             return $data_kost;
         }
