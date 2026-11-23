@@ -6,6 +6,7 @@ use App\Http\Controllers\KostController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\KategoriController;
 use App\Http\Controllers\FasilitasController;
+use App\Http\Controllers\UlasanController;
 
 /*
 |--------------------------------------------------------------------------
@@ -22,6 +23,7 @@ Route::prefix('auth')->group(function () {
 
     // Butuh Token (Sudah Login)
     Route::middleware('auth:sanctum')->group(function () {
+        
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
 
@@ -57,6 +59,8 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::post('/users', [UserController::class, 'store']);
     Route::match(['put', 'post'], '/users/{user}', [UserController::class, 'update']);
     Route::delete('/users/{user}', [UserController::class, 'destroy']);
+    Route::get('/lihat_kost/kategori',[KategoriController::class, 'viewKategoriKost']);
+
 });
 
 /*
@@ -74,6 +78,9 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])->prefix('owner')->group(fu
     Route::post('/tambah_fasilitas',[FasilitasController::class, 'store']);
     Route::get('/lihat_semua_detail',[KostController::class,'viewDetailAll']);
     Route::get('/lihat_detail_kost/{id}',[KostController::class,'viewDetail']);
+    Route::get('/lihat_kost/kategori',[KategoriController::class, 'viewKategoriKost']);
+    Route::get('/lihat_kost/kategori',[KategoriController::class, 'viewKategoriKost']);
+
 });
 
 /*
@@ -82,11 +89,16 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])->prefix('owner')->group(fu
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth:sanctum', 'role:penghuni_kos'])->prefix('penghuni')->group(function () {
+    Route::post('/ulasan',[UlasanController::class, 'store']);
     Route::get("/lihat_semua", [KostController::class, 'viewAll']);
     Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
     Route::get('/search/filter', [KostController::class, 'filterKost']);
     Route::get('/lihat_semua_detail',[KostController::class,'viewDetailAll']);
     Route::get('/lihat_detail_kost/{id}',[KostController::class,'viewDetail']);
+    Route::get('/lihat_kost/kategori',[KategoriController::class, 'viewKategoriKost']);
+    Route::delete('/hapus_ulasan/{id}', [UlasanController::class, 'destroy']);
+    Route::patch('/ubah_ulasan/{id}', [UlasanController::class, 'update']);
+  
 
     // Fitur penghuni kos (booking, riwayat sewa, dsb)
 });
@@ -96,3 +108,6 @@ Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
 Route::get('/search/filter', [KostController::class, 'filterKost']);
 Route::get('/lihat_semua_detail',[KostController::class,'viewDetailAll']);
 Route::get('/lihat_detail_kost/{id}',[KostController::class,'viewDetail']);
+Route::get('/lihat_kategori_kost',[KategoriController::class, 'viewKategoriKost']);
+Route::post('/ulasan',[UlasanController::class, 'store']);
+Route::get('/lihat_semua_ulasan',[UlasanController::class,'viewAll']);
