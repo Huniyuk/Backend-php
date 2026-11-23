@@ -53,6 +53,11 @@ class User extends Authenticatable
         return $this->hasMany(Kost::class, 'user_id');
     }
 
+    public function laporanKerusakans(): HasMany
+    {
+        return $this->hasMany(LaporanKerusakan::class, 'user_id');
+    }
+
     public function sendPasswordResetOtpNotification(): void
     {
         $otp = sprintf('%06d', random_int(0, 999999));

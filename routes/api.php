@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
-use App\Http\Controllers\KostController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\KategoriController;
+use App\Http\Controllers\KostController;
+use App\Http\Controllers\Owner\LaporanKerusakanController as OwnerLaporanController;
+use App\Http\Controllers\Penghuni\LaporanKerusakanController as PenghuniLaporanController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -68,6 +70,13 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])->prefix('owner')->group(fu
     Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
     Route::patch('/ubah_kost',[KostController::class, 'update']);
     Route::delete('/hapus_kost/{id}',[KostController::class, 'delete']);
+
+    // Manajemen Laporan Kerusakan Unit Kos Milik Owner
+    Route::prefix('laporan')->group(function () {
+        Route::get('/', [OwnerLaporanController::class, 'index']);
+        Route::get('/{id}', [OwnerLaporanController::class, 'show']);
+        Route::patch('/{id}/status', [OwnerLaporanController::class, 'updateStatus']);
+    });
 });
 
 /*
@@ -78,5 +87,14 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])->prefix('owner')->group(fu
 Route::middleware(['auth:sanctum', 'role:penghuni_kos'])->prefix('penghuni')->group(function () {
     Route::get("/lihat_semua", [KostController::class, 'viewAll']);
     Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
-    // Fitur penghuni kos (booking, riwayat sewa, dsb)
+
+    // Fitur Laporan Kerusakan Kamar Penghuni
+    Route::prefix('laporan')->group(function () {
+        Route::get('/dashboard-summary', [PenghuniLaporanController::class, 'dashboardSummary']);
+        Route::get('/', [PenghuniLaporanController::class, 'index']);
+        Route::post('/', [PenghuniLaporanController::class, 'store']);
+        Route::get('/{id}', [PenghuniLaporanController::class, 'show']);
+        Route::match(['put', 'post'], '/{id}', [PenghuniLaporanController::class, 'update']);
+        Route::delete('/{id}', [PenghuniLaporanController::class, 'destroy']);
+    });
 });
