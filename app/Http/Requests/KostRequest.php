@@ -37,6 +37,7 @@ class KostRequest extends FormRequest
             'kategori_id' => 'nullable|string',
             'nama_kategori' => 'nullable|string',
             'sisa_kamar' => 'nullable|integer',
+            'nama_fasilitas' => 'required|string'
         ];
     }
 
@@ -61,6 +62,9 @@ class KostRequest extends FormRequest
 
             'deskripsi.required' => 'deskripsi harus diisi',
             'deskripsi.string' => 'deskripsi tidak boleh angka semua',
+
+            'nama_fasilitas.required' => 'nama fasilitas harus diisi',
+            'nama_fasilitas.string' => 'nama fasilitas harus berupa huruf'
             
 
         ];

@@ -4,6 +4,9 @@
 
 
     use App\Models\Kost;
+    use App\Models\Fasilitas;
+    use App\Models\FasilitasKost;
+    use App\Models\Kategori;
     use App\Repositories\Contracts\KostRepositoryInterface;
     use App\Repositories\Implementasi\KategoriRepository;
 
@@ -20,6 +23,9 @@
 
         public function create_kost(array $data) {
 
+            $data_fasilitas = Fasilitas::where('nama_fasilitas',$data['nama_fasilitas'])->first();
+            $data_kategori = Kategori::where('nama_kategori', $data['nama_kategori'])->first();
+
             $getinput = [
                 'user_id' => $data['user_id'] ?? auth()->id(),
                 'nama_kost' => $data['nama_kost'],
@@ -31,11 +37,22 @@
                 'status_verifikasi' => $data['status_verifikasi'] ?? 'pending',
                 'catatan_admin' => $data['catatan_admin'] ?? null,
                 'foto_kost' => $data['foto_kost'] ?? null,
-                'kategori_id' => $data['kategori_id'] ?? null,
+                'kategori_id' => $data_kategori->kategori_id ?? null,
                 'sisa_kamar' => $data['sisa_kamar'] ?? null,
             ];
 
-            return Kost::create($getinput);
+            $data_kost = Kost::create($getinput);
+
+            $inputFasilitas = [
+
+                'kost_id' => $data_kost->kost_id,
+                'fasilitas_id' => $data_fasilitas->fasilitas_id
+
+            ];
+
+            FasilitasKost::create($inputFasilitas);
+
+            return $data_kost;
         }
 
         public function view_all() {
@@ -85,6 +102,39 @@
             $data_kost = Kost::find($id);
 
             return $data_kost ? $data_kost->delete() : false;
+
+        }
+
+        public function filter(array $data) {
+
+            return Kost::query()
+            
+
+            ->when($data['harga_min'] ?? null, function ($query,$harga_min) {
+
+                $query->where('harga', '>=' , $harga_min);
+            })
+
+            ->when($data['harga_max'] ?? null, function ($query,$harga_max) {
+                $query->where('harga' , '<=' , $harga_max);
+            })
+
+            ->when($data['nama_kategori'] ?? null, function ($query, $kategori) {
+
+                $query->whereHas('kategori',function ($q) use ($kategori) {
+                    $q->where('nama_kategori', 'LIKE', "%{$kategori}");
+                });
+            })
+
+            ->when($data['alamat'] ?? null, function ($query,$alamat) {
+
+                $query->where('alamat', 'LIKE', "%{$alamat}");
+            })
+
+            ->with('kategori')
+            ->paginate(10);
+
+
 
         }
 

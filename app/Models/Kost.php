@@ -44,6 +44,19 @@ class Kost extends Model
         );
     }
 
+    public function fasilitas() {
+
+        return $this->belongsToMany(
+
+            Fasilitas::class,
+            'fasilitas_kos',
+            'kost_id',
+            'fasilitas_id'
+
+        );
+
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(
