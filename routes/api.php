@@ -1,14 +1,17 @@
 <?php
 
+use App\Http\Controllers\Admin\NotifikasiController as AdminNotifikasiController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\FasilitasController;
 use App\Http\Controllers\KategoriController;
 use App\Http\Controllers\KostController;
 use App\Http\Controllers\Owner\LaporanKerusakanController as OwnerLaporanController;
+use App\Http\Controllers\Owner\NotifikasiController as OwnerNotifikasiController;
 use App\Http\Controllers\Owner\TagihanController as OwnerTagihanController;
 use App\Http\Controllers\Payment\MidtransWebhookController;
 use App\Http\Controllers\Penghuni\LaporanKerusakanController as PenghuniLaporanController;
+use App\Http\Controllers\Penghuni\NotifikasiController as PenghuniNotifikasiController;
 use App\Http\Controllers\Penghuni\TagihanController as PenghuniTagihanController;
 use App\Http\Controllers\UlasanController;
 use Illuminate\Support\Facades\Route;
@@ -64,6 +67,16 @@ Route::middleware(['auth:sanctum', 'role:admin'])
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
         Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
+
+        // Pusat Notifikasi Admin
+        Route::prefix('notifikasi')->group(function () {
+            Route::get('/summary', [AdminNotifikasiController::class, 'summary']);
+            Route::post('/tandai-semua-dibaca', [AdminNotifikasiController::class, 'markAllAsRead']);
+            Route::get('/', [AdminNotifikasiController::class, 'index']);
+            Route::get('/{id}', [AdminNotifikasiController::class, 'show']);
+            Route::patch('/{id}/baca', [AdminNotifikasiController::class, 'markAsRead']);
+            Route::delete('/{id}', [AdminNotifikasiController::class, 'destroy']);
+        });
     });
 
 /*
@@ -100,6 +113,17 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])
             Route::get('/', [OwnerTagihanController::class, 'index']);
             Route::post('/', [OwnerTagihanController::class, 'store']);
             Route::get('/{id}', [OwnerTagihanController::class, 'show']);
+        });
+
+        // Pusat Notifikasi Owner Kos
+        Route::prefix('notifikasi')->group(function () {
+            Route::get('/summary', [OwnerNotifikasiController::class, 'summary']);
+            Route::post('/tandai-semua-dibaca', [OwnerNotifikasiController::class, 'markAllAsRead']);
+            Route::get('/', [OwnerNotifikasiController::class, 'index']);
+            Route::get('/{id}', [OwnerNotifikasiController::class, 'show']);
+            Route::patch('/{id}/baca', [OwnerNotifikasiController::class, 'markAsRead']);
+            Route::delete('/{id}', [OwnerNotifikasiController::class, 'destroy']);
+            Route::post('/pengumuman', [OwnerNotifikasiController::class, 'broadcastPengumuman']);
         });
     });
 
@@ -143,6 +167,18 @@ Route::middleware(['auth:sanctum', 'role:penghuni_kos'])
             Route::get('/{id}/status', [PenghuniTagihanController::class, 'cekStatus']);
             Route::get('/{id}/kuitansi', [PenghuniTagihanController::class, 'kuitansi']);
             Route::patch('/{id}/auto-debit', [PenghuniTagihanController::class, 'toggleAutoDebit']);
+        });
+
+        // Fitur Pusat Notifikasi Penghuni
+        Route::prefix('notifikasi')->group(function () {
+            Route::get('/summary', [PenghuniNotifikasiController::class, 'summary']);
+            Route::get('/pengaturan', [PenghuniNotifikasiController::class, 'getPengaturan']);
+            Route::put('/pengaturan', [PenghuniNotifikasiController::class, 'updatePengaturan']);
+            Route::post('/tandai-semua-dibaca', [PenghuniNotifikasiController::class, 'markAllAsRead']);
+            Route::get('/', [PenghuniNotifikasiController::class, 'index']);
+            Route::get('/{id}', [PenghuniNotifikasiController::class, 'show']);
+            Route::patch('/{id}/baca', [PenghuniNotifikasiController::class, 'markAsRead']);
+            Route::delete('/{id}', [PenghuniNotifikasiController::class, 'destroy']);
         });
     });
 
