@@ -25,4 +25,6 @@ interface TagihanSewaServiceInterface
     public function buatTagihan(User $owner, array $data): TagihanSewa;
 
     public function getTagihanOwner(User $owner, array $filters = [], int $perPage = 10): LengthAwarePaginator;
+
+    public function generateTagihanBerkala(int $daysAhead = 7): array;
 }

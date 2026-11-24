@@ -244,6 +244,66 @@ class TagihanSewaService implements TagihanSewaServiceInterface
         return $this->tagihanRepository->getTagihanByOwner($owner->id, $filters, $perPage);
     }
 
+    public function generateTagihanBerkala(int $daysAhead = 7): array
+    {
+        $candidates = $this->tagihanRepository->getTagihanPerluPerpanjangan($daysAhead);
+
+        $created = [];
+        $processedRooms = [];
+
+        foreach ($candidates as $tagihan) {
+            $roomKey = "{$tagihan->user_id}_{$tagihan->kost_id}_{$tagihan->kamar_nomor}";
+
+            if (isset($processedRooms[$roomKey])) {
+                continue;
+            }
+            $processedRooms[$roomKey] = true;
+
+            $nextPeriodeMulai = $tagihan->periode_sewa_selesai->copy()->addDay();
+
+            if ($this->tagihanRepository->existsTagihanBerikutnya(
+                $tagihan->user_id,
+                $tagihan->kost_id,
+                $tagihan->kamar_nomor,
+                $nextPeriodeMulai
+            )) {
+                continue;
+            }
+
+            $nextPeriodeSelesai = $nextPeriodeMulai->copy()->addMonth()->subDay();
+            $jatuhTempo = $nextPeriodeMulai->copy()->setTime(23, 59, 59);
+
+            $subtotal = $tagihan->biaya_sewa + $tagihan->biaya_listrik_air + $tagihan->biaya_kebersihan_keamanan;
+            $diskon = 0;
+            $totalTagihan = max(0, $subtotal - $diskon);
+
+            $tagihanBaru = $this->tagihanRepository->create([
+                'user_id'                   => $tagihan->user_id,
+                'kost_id'                   => $tagihan->kost_id,
+                'kamar_nomor'               => $tagihan->kamar_nomor,
+                'periode_sewa_mulai'        => $nextPeriodeMulai->toDateString(),
+                'periode_sewa_selesai'      => $nextPeriodeSelesai->toDateString(),
+                'jatuh_tempo'               => $jatuhTempo,
+                'biaya_sewa'                => $tagihan->biaya_sewa,
+                'biaya_listrik_air'         => $tagihan->biaya_listrik_air,
+                'biaya_kebersihan_keamanan' => $tagihan->biaya_kebersihan_keamanan,
+                'diskon'                    => $diskon,
+                'total_tagihan'             => $totalTagihan,
+                'status'                    => StatusTagihan::MENUNGGU_PEMBAYARAN->value,
+                'auto_debit'                => (bool) $tagihan->auto_debit,
+                'catatan'                   => 'Tagihan otomatis perpanjangan sewa ' . $nextPeriodeMulai->format('d/m/Y') . ' - ' . $nextPeriodeSelesai->format('d/m/Y'),
+            ]);
+
+            $created[] = $tagihanBaru;
+        }
+
+        return [
+            'total_kandidat' => $candidates->count(),
+            'total_dibuat'   => count($created),
+            'data'           => $created,
+        ];
+    }
+
     protected function authorizeAccess(TagihanSewa $tagihan, User $user): void
     {
         if ($user->hasRole(RoleName::ADMIN->value)) {
