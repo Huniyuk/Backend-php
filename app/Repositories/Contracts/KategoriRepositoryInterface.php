@@ -10,6 +10,8 @@
 
         public function viewKategoriKost($data);
 
+        public function delete($id);
+
 
 
 

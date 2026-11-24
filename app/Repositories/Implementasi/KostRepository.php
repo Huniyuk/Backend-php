@@ -70,11 +70,6 @@
 
         }
 
-        public function view_kost($id) {
-
-            return Kost::findOrFail($id);
-
-        }
 
         public function update_kost(array $data) {
             $id = $data['kost_id'] ?? $data['id'] ?? null;
@@ -143,6 +138,16 @@
             ->with('kategori')
             ->paginate(10);
 
+
+
+        }
+
+
+        public function viewDetailKost($id) {
+
+            $data_kost = Kost::where('kost_id',$id)->first();
+
+            return $data_kost;
 
 
         }

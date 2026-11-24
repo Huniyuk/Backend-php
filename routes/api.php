@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\FasilitasController;
 use App\Http\Controllers\KategoriController;
 use App\Http\Controllers\KostController;
+use App\Http\Controllers\LaporanFasilitasController;
 use App\Http\Controllers\Owner\LaporanKerusakanController as OwnerLaporanController;
 use App\Http\Controllers\Owner\NotifikasiController as OwnerNotifikasiController;
 use App\Http\Controllers\Owner\TagihanController as OwnerTagihanController;
@@ -89,6 +90,7 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])
     ->group(function () {
         Route::post('/tambah_kost', [KostController::class, 'store']);
         Route::post('/tambah_kategori', [KategoriController::class, 'store']);
+        Route::delete('/delete', [KategoriController::class, 'delete']);
         Route::post('/tambah_fasilitas', [FasilitasController::class, 'store']);
 
         Route::get('/lihat_semua', [KostController::class, 'viewAll']);
@@ -98,8 +100,9 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])
 
         Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
         Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
-
         Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
+
+        Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
 
         // Manajemen Laporan Kerusakan Unit Kos Milik Owner
         Route::prefix('laporan')->group(function () {
@@ -148,6 +151,8 @@ Route::middleware(['auth:sanctum', 'role:penghuni_kos'])
         Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
         Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
         Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
+
+        Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
 
         // Fitur Laporan Kerusakan Kamar Penghuni
         Route::prefix('laporan')->group(function () {
@@ -199,6 +204,7 @@ Route::get('/lihat_semua', [KostController::class, 'viewAll']);
 Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
 Route::get('/search/filter', [KostController::class, 'filterKost']);
 Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
+Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
 Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
 Route::get('/lihat_kategori_kost', [KategoriController::class, 'viewKategoriKost']);
 Route::get('/lihat_semua_ulasan', [UlasanController::class, 'viewAll']);
