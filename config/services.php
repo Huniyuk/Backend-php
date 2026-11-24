@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    'midtrans' => [
+        'server_key'    => env('MIDTRANS_SERVER_KEY'),
+        'client_key'    => env('MIDTRANS_CLIENT_KEY'),
+        'merchant_id'   => env('MIDTRANS_MERCHANT_ID'),
+        'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+    ],
+
+    'whatsapp' => [
+        'provider'     => env('WHATSAPP_PROVIDER', 'fonnte'),
+        'api_token'    => env('WHATSAPP_API_TOKEN', ''),
+        'api_url'      => env('WHATSAPP_API_URL', 'https://api.fonnte.com/send'),
+        'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+    ],
+
 ];

@@ -15,7 +15,7 @@ return new class extends Migration
             $table->uuid('ulasan_id')->primary();
 
             $table->foreignUuid('kost_users_id')->constrained('users','id')->cascadeOnDelete();
-            $table->foreignUuid('kost_id')->constrained('kost_id','kosts')->cascadeOnDelete();
+            $table->foreignUuid('kost_id')->constrained('kosts','kost_id')->cascadeOnDelete();
             $table->bigInteger('rating')->nullable();
             $table->string('komentar')->nullable();
             $table->timestamps();

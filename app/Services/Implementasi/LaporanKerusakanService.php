@@ -2,12 +2,15 @@
 
 namespace App\Services\Implementasi;
 
+use App\Enums\KategoriNotifikasi;
 use App\Enums\RoleName;
 use App\Enums\StatusLaporanKerusakan;
+use App\Enums\TipeBadgeNotifikasi;
 use App\Models\LaporanKerusakan;
 use App\Models\User;
 use App\Repositories\Contracts\LaporanKerusakanRepositoryInterface;
 use App\Services\Contracts\LaporanKerusakanServiceInterface;
+use App\Services\Contracts\NotifikasiServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -75,7 +78,37 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
                 $this->laporanRepository->addFiles($laporan, $filesData);
             }
 
-            return $laporan->fresh(['files', 'kost', 'user']);
+            $freshLaporan = $laporan->fresh(['files', 'kost.user', 'user']);
+
+            if (!$isDraft && $freshLaporan->kost?->user) {
+                try {
+                    $notifService = app(NotifikasiServiceInterface::class);
+                    $nomorTiket = $freshLaporan->nomor_laporan ? "#{$freshLaporan->nomor_laporan}" : "#TKT-{$freshLaporan->id}";
+                    $notifService->kirimNotifikasi($freshLaporan->kost->user, [
+                        'kategori'        => KategoriNotifikasi::PENGHUNI->value,
+                        'tipe_badge'      => TipeBadgeNotifikasi::LAPORAN_BARU->value,
+                        'label_badge'     => 'LAPORAN BARU',
+                        'warna_badge'     => 'warning',
+                        'judul'           => "Laporan Kerusakan Baru dari Kamar {$freshLaporan->kamar_nomor}",
+                        'pesan'           => "Penghuni {$freshLaporan->user?->name} melaporkan: {$freshLaporan->judul} ({$nomorTiket}).",
+                        'referensi_tipe'  => 'laporan_kerusakan',
+                        'referensi_id'    => $freshLaporan->id,
+                        'referensi_nomor' => $nomorTiket,
+                        'pengirim_nama'   => $freshLaporan->user?->name ?? 'Penghuni Kos',
+                        'actions'         => [
+                            [
+                                'label'      => 'Tinjau Laporan',
+                                'tipe'       => 'primary',
+                                'action_key' => 'tinjau_laporan',
+                                'url'        => "/api/owner/laporan/{$freshLaporan->id}",
+                            ],
+                        ],
+                    ]);
+                } catch (\Throwable) {
+                }
+            }
+
+            return $freshLaporan;
         });
     }
 
@@ -156,7 +189,48 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
             $data['tanggal_selesai'] = now();
         }
 
-        return $this->laporanRepository->update($id, $data);
+        $updated = $this->laporanRepository->update($id, $data);
+
+        try {
+            $pelapor = $updated->user;
+            if ($pelapor) {
+                $notifService = app(NotifikasiServiceInterface::class);
+                $nomorTiket = $updated->nomor_laporan ? "#{$updated->nomor_laporan}" : "#TKT-{$updated->id}";
+                $statusVal = $data['status'] ?? $updated->status;
+
+                if ($statusVal === StatusLaporanKerusakan::DIPROSES->value) {
+                    $notifService->kirimNotifikasi($pelapor, [
+                        'kategori'        => KategoriNotifikasi::LAPORAN_KELUHAN->value,
+                        'tipe_badge'      => TipeBadgeNotifikasi::DALAM_PENGERJAAN->value,
+                        'label_badge'     => 'DALAM PENGERJAAN',
+                        'warna_badge'     => 'warning',
+                        'judul'           => "Laporan Kerusakan {$updated->judul} Sedang Ditangani",
+                        'pesan'           => "Teknisi telah ditugaskan oleh pengelola untuk pengecekan dan perbaikan unit kamar Anda.",
+                        'referensi_tipe'  => 'laporan_kerusakan',
+                        'referensi_id'    => $updated->id,
+                        'referensi_nomor' => $nomorTiket,
+                        'pengirim_nama'   => $staff->name ?? 'Pengelola Kos',
+                        'actions'         => [
+                            [
+                                'label'      => "Detail Tiket {$nomorTiket}",
+                                'tipe'       => 'secondary',
+                                'action_key' => 'detail_tiket',
+                                'url'        => "/api/penghuni/laporan/{$updated->id}",
+                            ],
+                            [
+                                'label'      => 'Hubungi Teknisi',
+                                'tipe'       => 'primary',
+                                'action_key' => 'hubungi_teknisi',
+                                'url'        => null,
+                            ],
+                        ],
+                    ]);
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return $updated;
     }
 
     protected function authorizeAccess(LaporanKerusakan $laporan, User $user): void

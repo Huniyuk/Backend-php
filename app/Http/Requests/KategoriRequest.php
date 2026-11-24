@@ -25,7 +25,7 @@ class KategoriRequest extends FormRequest
         return [
 
             'nama_kategori' => 'required|string',
-            'deskripsi' => 'required|string'
+            'deskripsi' => 'nullable|string'
 
             //
         ];

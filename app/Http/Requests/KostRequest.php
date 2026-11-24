@@ -37,7 +37,7 @@ class KostRequest extends FormRequest
             'kategori_id' => 'nullable|string',
             'nama_kategori' => 'nullable|string',
             'sisa_kamar' => 'nullable|integer',
-            'nama_fasilitas' => 'required|string'
+            'nama_fasilitas' => 'nullable|string'
         ];
     }
 
