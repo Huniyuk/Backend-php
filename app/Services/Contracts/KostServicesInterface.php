@@ -9,11 +9,13 @@
 
         public function lihat_semua();
 
-        public function lihat_kost($id);
-
         public function hapus_kost($id);
 
         public function filter_kost(array $data);
+
+
+        public function lihat_detailkost($id);
+
     }
 
 

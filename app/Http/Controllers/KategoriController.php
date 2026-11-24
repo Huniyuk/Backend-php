@@ -45,6 +45,38 @@ class KategoriController extends Controller
     }
 
 
+
+    public function delete($id) {
+
+        try {
+
+            $data_kategori = $this->kategoriService->hapus_kategori($id);
+
+
+            return ResponseHandler::success(
+
+                "data kategori berhasil ditambahkan",
+                $data_kategori
+
+            );
+
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                'gagal menghapus kategori'
+
+            );
+
+        }
+
+
+    }
+
+
+
+
     public function viewKategoriKost(FormRequest $request) {
 
         try {

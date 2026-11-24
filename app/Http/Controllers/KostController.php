@@ -72,59 +72,6 @@ class KostController extends Controller
 
     }
 
-    public function viewKost($id) {
-
-        try {
-
-            $data_kost = $this->kostservices->lihat_kost($id);
-
-            return ResponseHandler::success(
-
-                "data berhasil ditampilkan",
-                new KostResource($data_kost)
-
-            );
-
-        }catch (Throwable $e) {
-
-            return ResponseHandler::error(
-
-                "gagal melihat data kost"
-
-            );
-
-
-        }
-
-    }
-
-
-    public function viewDetail($id) {
-
-           try {
-
-            $data_kost = $this->kostservices->lihat_kost($id);
-
-            return ResponseHandler::success(
-
-                "data berhasil ditampilkan",
-                new DetailkostResource($data_kost)
-
-            );
-
-        }catch (Throwable $e) {
-
-            return ResponseHandler::error(
-
-                "gagal melihat data kost"
-
-            );
-
-
-        }
-
-
-    }
 
 
     public function viewDetailAll() {
@@ -238,6 +185,32 @@ class KostController extends Controller
             return ResponseHandler::error(
 
                 $e->getMessage()
+
+            );
+
+        }
+
+    }
+
+
+    public function viewDetailKost($id) {
+
+        try {
+
+            $data_kost = $this->kostservices->lihat_detailkost($id);
+
+            return ResponseHandler::success(
+
+                "data sudah ditampilkan",
+                $data_kost
+
+            );
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                "gagal menampilkan data"
 
             );
 

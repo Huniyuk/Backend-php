@@ -47,6 +47,16 @@
 
         }
 
+        public function delete($id) {
+            
+            $data_kategori = Kategori::where('kategori_id',$id)->first();
+
+            $data_kategori->delete();
+
+            return $data_kategori;
+
+        }
+
     }
 
 

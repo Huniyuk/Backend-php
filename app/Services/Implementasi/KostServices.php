@@ -33,11 +33,6 @@
 
         }
 
-        public function lihat_kost($id) {
-
-            return $this->kostRepository->view_kost($id);
-
-        }
 
         public function ubah_kost(array $data) {
 
@@ -63,6 +58,12 @@
             
 
             return $this->kostRepository->filter($data);
+
+        }
+
+        public function lihat_detailkost($id) {
+
+            return $this->kostRepository->viewDetailKost($id);
 
         }
 

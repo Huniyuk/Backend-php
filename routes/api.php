@@ -10,6 +10,7 @@ use App\Http\Controllers\Penghuni\LaporanKerusakanController as PenghuniLaporanC
 use App\Http\Controllers\FasilitasController;
 use App\Http\Controllers\UlasanController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\LaporanFasilitasController;
 
 /*
 |--------------------------------------------------------------------------
@@ -86,6 +87,7 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])
 
         Route::post('/tambah_kost', [KostController::class, 'store']);
         Route::post('/tambah_kategori', [KategoriController::class, 'store']);
+        Route::delete('/delete', [KategoriController::class, 'delete']);
         Route::post('/tambah_fasilitas', [FasilitasController::class, 'store']);
 
         Route::get('/lihat_semua', [KostController::class, 'viewAll']);
@@ -97,6 +99,8 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])
         Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
 
         Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
+
+        Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
 
     });
 
@@ -122,7 +126,9 @@ Route::middleware(['auth:sanctum', 'role:penghuni_kos'])
         Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
         Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
         Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
-
+        
+        Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
+    
         // Fitur penghuni kos lainnya
 
     });
@@ -139,7 +145,8 @@ Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
 Route::get('/search/filter', [KostController::class, 'filterKost']);
 
 Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
-Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
+
+Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
 
 Route::get('/lihat_kategori_kost', [KategoriController::class, 'viewKategoriKost']);
 
