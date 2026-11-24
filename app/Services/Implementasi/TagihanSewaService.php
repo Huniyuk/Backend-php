@@ -13,6 +13,7 @@ use App\Repositories\Contracts\TagihanSewaRepositoryInterface;
 use App\Services\Contracts\NotifikasiServiceInterface;
 use App\Services\Contracts\PaymentGatewayServiceInterface;
 use App\Services\Contracts\TagihanSewaServiceInterface;
+use App\Services\Contracts\WhatsAppNotificationServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -230,6 +231,12 @@ class TagihanSewaService implements TagihanSewaServiceInterface
                 } catch (\Throwable) {
                 }
 
+                try {
+                    $waService = app(WhatsAppNotificationServiceInterface::class);
+                    $waService->sendPembayaranLunasNotification($tagihan);
+                } catch (\Throwable) {
+                }
+
                 return [
                     'status'        => 'success',
                     'message'       => 'Pembayaran berhasil dikonfirmasi dan status diubah menjadi LUNAS.',
@@ -353,6 +360,12 @@ class TagihanSewaService implements TagihanSewaServiceInterface
                     ],
                 ]);
             }
+        } catch (\Throwable) {
+        }
+
+        try {
+            $waService = app(WhatsAppNotificationServiceInterface::class);
+            $waService->sendTagihanBaruNotification($tagihan);
         } catch (\Throwable) {
         }
 

@@ -113,6 +113,7 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])
             Route::get('/', [OwnerTagihanController::class, 'index']);
             Route::post('/', [OwnerTagihanController::class, 'store']);
             Route::get('/{id}', [OwnerTagihanController::class, 'show']);
+            Route::post('/{id}/kirim-wa', [OwnerTagihanController::class, 'kirimWhatsApp']);
         });
 
         // Pusat Notifikasi Owner Kos

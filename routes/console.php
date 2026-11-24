@@ -9,4 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('tagihan:generate-berkala')->dailyAt('01:00');
+Schedule::command('tagihan:kirim-reminder-wa')->dailyAt('09:00');
 
