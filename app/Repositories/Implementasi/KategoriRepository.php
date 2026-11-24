@@ -15,7 +15,7 @@
             $getinput = [
 
                 "nama_kategori" => $data['nama_kategori'],
-                "deskripsi" => $data['deskripsi']
+                "deskripsi" => $data['deskripsi'] ?? null
 
             ];
 
