@@ -8,6 +8,7 @@ use App\Models\TransaksiPembayaran;
 use App\Repositories\Contracts\TagihanSewaRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class TagihanSewaRepository implements TagihanSewaRepositoryInterface
 {
@@ -138,5 +139,25 @@ class TagihanSewaRepository implements TagihanSewaRepositoryInterface
         }
 
         return $query->latest('jatuh_tempo')->paginate($perPage);
+    }
+
+    public function getTagihanPerluPerpanjangan(int $daysAhead = 7): Collection
+    {
+        return TagihanSewa::with(['kost', 'user'])
+            ->where('status', StatusTagihan::LUNAS->value)
+            ->whereDate('periode_sewa_selesai', '<=', now()->addDays($daysAhead)->toDateString())
+            ->whereDate('periode_sewa_selesai', '>=', now()->subDays(14)->toDateString())
+            ->orderBy('periode_sewa_selesai', 'desc')
+            ->get();
+    }
+
+    public function existsTagihanBerikutnya(string $userId, string $kostId, string $kamarNomor, $periodeMulai): bool
+    {
+        return TagihanSewa::where('user_id', $userId)
+            ->where('kost_id', $kostId)
+            ->where('kamar_nomor', $kamarNomor)
+            ->whereDate('periode_sewa_mulai', '>=', $periodeMulai)
+            ->whereNotIn('status', [StatusTagihan::BATAL->value])
+            ->exists();
     }
 }

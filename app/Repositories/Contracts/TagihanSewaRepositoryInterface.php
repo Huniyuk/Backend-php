@@ -31,4 +31,8 @@ interface TagihanSewaRepositoryInterface
     public function updateTransaksi(string $id, array $data): TransaksiPembayaran;
 
     public function getTagihanByOwner(string $ownerId, array $filters = [], int $perPage = 10): LengthAwarePaginator;
+
+    public function getTagihanPerluPerpanjangan(int $daysAhead = 7): \Illuminate\Database\Eloquent\Collection;
+
+    public function existsTagihanBerikutnya(string $userId, string $kostId, string $kamarNomor, $periodeMulai): bool;
 }
