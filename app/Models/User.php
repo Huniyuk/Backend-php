@@ -63,6 +63,16 @@ class User extends Authenticatable
         return $this->hasMany(TagihanSewa::class, 'user_id');
     }
 
+    public function notifikasis(): HasMany
+    {
+        return $this->hasMany(Notifikasi::class, 'user_id');
+    }
+
+    public function pengaturanNotifikasi(): HasOne
+    {
+        return $this->hasOne(PengaturanNotifikasi::class, 'user_id');
+    }
+
     public function sendPasswordResetOtpNotification(): void
     {
         $otp = sprintf('%06d', random_int(0, 999999));

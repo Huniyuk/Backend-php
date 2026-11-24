@@ -2,12 +2,15 @@
 
 namespace App\Services\Implementasi;
 
+use App\Enums\KategoriNotifikasi;
 use App\Enums\RoleName;
 use App\Enums\StatusTagihan;
 use App\Enums\StatusTransaksi;
+use App\Enums\TipeBadgeNotifikasi;
 use App\Models\TagihanSewa;
 use App\Models\User;
 use App\Repositories\Contracts\TagihanSewaRepositoryInterface;
+use App\Services\Contracts\NotifikasiServiceInterface;
 use App\Services\Contracts\PaymentGatewayServiceInterface;
 use App\Services\Contracts\TagihanSewaServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -174,6 +177,59 @@ class TagihanSewaService implements TagihanSewaServiceInterface
                     'tanggal_bayar' => now(),
                 ]);
 
+                try {
+                    $userPenghuni = $tagihan->user;
+                    if ($userPenghuni) {
+                        $notifService = app(NotifikasiServiceInterface::class);
+                        $notifService->kirimNotifikasi($userPenghuni, [
+                            'kategori'        => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+                            'tipe_badge'      => TipeBadgeNotifikasi::PEMBAYARAN_LUNAS->value,
+                            'label_badge'     => 'PEMBAYARAN LUNAS',
+                            'warna_badge'     => 'success',
+                            'judul'           => 'Pembayaran Sewa ' . $tagihan->kamar_nomor . ' Terverifikasi',
+                            'pesan'           => "Kwitansi digital resmi nomor #{$nomorInvoice} senilai Rp " . number_format($tagihan->total_tagihan, 0, ',', '.') . " telah lunas dan siap diunduh untuk arsip Anda.",
+                            'referensi_tipe'  => 'tagihan_sewa',
+                            'referensi_id'    => $tagihan->id,
+                            'referensi_nomor' => $nomorInvoice,
+                            'pengirim_nama'   => 'Sistem HuniYuk',
+                            'actions'         => [
+                                [
+                                    'label'      => 'Unduh Kuitansi (PDF)',
+                                    'tipe'       => 'outline',
+                                    'action_key' => 'unduh_kuitansi',
+                                    'url'        => "/api/penghuni/tagihan/{$tagihan->id}/kuitansi",
+                                    'extra_info' => 'Ukuran: 164 KB',
+                                ],
+                            ],
+                        ]);
+                    }
+
+                    $ownerUser = $tagihan->kost?->user;
+                    if ($ownerUser) {
+                        $notifService->kirimNotifikasi($ownerUser, [
+                            'kategori'        => KategoriNotifikasi::KEUANGAN->value,
+                            'tipe_badge'      => TipeBadgeNotifikasi::DANA_MASUK->value,
+                            'label_badge'     => 'DANA MASUK',
+                            'warna_badge'     => 'success',
+                            'judul'           => "Pembayaran Sewa Diterima — {$tagihan->kamar_nomor}",
+                            'pesan'           => "Pembayaran sewa senilai Rp " . number_format($tagihan->total_tagihan, 0, ',', '.') . " untuk {$tagihan->kamar_nomor} dari " . ($tagihan->user?->name ?? 'Penghuni') . " telah berhasil diterima.",
+                            'referensi_tipe'  => 'tagihan_sewa',
+                            'referensi_id'    => $tagihan->id,
+                            'referensi_nomor' => $nomorInvoice,
+                            'pengirim_nama'   => 'Sistem Pembayaran HuniYuk',
+                            'actions'         => [
+                                [
+                                    'label'      => 'Detail Tagihan',
+                                    'tipe'       => 'primary',
+                                    'action_key' => 'detail_tagihan',
+                                    'url'        => "/api/owner/tagihan/{$tagihan->id}",
+                                ],
+                            ],
+                        ]);
+                    }
+                } catch (\Throwable) {
+                }
+
                 return [
                     'status'        => 'success',
                     'message'       => 'Pembayaran berhasil dikonfirmasi dan status diubah menjadi LUNAS.',
@@ -190,6 +246,34 @@ class TagihanSewaService implements TagihanSewaServiceInterface
                 $this->tagihanRepository->update($tagihan->id, [
                     'status' => StatusTagihan::MENUNGGU_PEMBAYARAN->value,
                 ]);
+
+                try {
+                    $userPenghuni = $tagihan->user;
+                    if ($userPenghuni) {
+                        $notifService = app(NotifikasiServiceInterface::class);
+                        $notifService->kirimNotifikasi($userPenghuni, [
+                            'kategori'        => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+                            'tipe_badge'      => TipeBadgeNotifikasi::PEMBAYARAN_EXPIRED->value,
+                            'label_badge'     => 'KADALUARSA',
+                            'warna_badge'     => 'danger',
+                            'judul'           => 'Pembayaran Tagihan Kadaluarsa',
+                            'pesan'           => "Batas waktu pembayaran tagihan sewa untuk {$tagihan->kamar_nomor} telah berakhir. Silakan checkout ulang untuk membuat kode pembayaran baru.",
+                            'referensi_tipe'  => 'tagihan_sewa',
+                            'referensi_id'    => $tagihan->id,
+                            'referensi_nomor' => $tagihan->nomor_tagihan,
+                            'pengirim_nama'   => 'Sistem Pembayaran HuniYuk',
+                            'actions'         => [
+                                [
+                                    'label'      => 'Bayar Ulang',
+                                    'tipe'       => 'primary',
+                                    'action_key' => 'bayar_sekarang',
+                                    'url'        => "/api/penghuni/tagihan/{$tagihan->id}/checkout",
+                                ],
+                            ],
+                        ]);
+                    }
+                } catch (\Throwable) {
+                }
 
                 return [
                     'status'  => 'expired',
@@ -236,7 +320,43 @@ class TagihanSewaService implements TagihanSewaServiceInterface
         $data['total_tagihan'] = max(0, $subtotal - $diskon);
         $data['status'] = StatusTagihan::MENUNGGU_PEMBAYARAN->value;
 
-        return $this->tagihanRepository->create($data);
+        $tagihan = $this->tagihanRepository->create($data);
+
+        try {
+            $userPenghuni = $tagihan->user;
+            if ($userPenghuni) {
+                $notifService = app(NotifikasiServiceInterface::class);
+                $notifService->kirimNotifikasi($userPenghuni, [
+                    'kategori'        => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+                    'tipe_badge'      => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+                    'label_badge'     => 'JATUH TEMPO',
+                    'warna_badge'     => 'danger',
+                    'judul'           => 'Tagihan Sewa ' . $tagihan->kamar_nomor . ' Telah Terbit',
+                    'pesan'           => "Tagihan sewa untuk {$tagihan->kamar_nomor} sebesar Rp " . number_format($tagihan->total_tagihan, 0, ',', '.') . " jatuh tempo pada tanggal " . $tagihan->jatuh_tempo->format('d M Y') . ". Segera lakukan pembayaran untuk menghindari denda keterlambatan.",
+                    'referensi_tipe'  => 'tagihan_sewa',
+                    'referensi_id'    => $tagihan->id,
+                    'referensi_nomor' => $tagihan->nomor_tagihan,
+                    'pengirim_nama'   => $owner->name ?? 'Pengelola Kos',
+                    'actions'         => [
+                        [
+                            'label'      => 'Bayar Sekarang',
+                            'tipe'       => 'primary',
+                            'action_key' => 'bayar_sekarang',
+                            'url'        => "/api/penghuni/tagihan/{$tagihan->id}/checkout",
+                        ],
+                        [
+                            'label'      => 'Lihat Rincian Tagihan',
+                            'tipe'       => 'link',
+                            'action_key' => 'lihat_tagihan',
+                            'url'        => "/api/penghuni/tagihan/{$tagihan->id}",
+                        ],
+                    ],
+                ]);
+            }
+        } catch (\Throwable) {
+        }
+
+        return $tagihan;
     }
 
     public function getTagihanOwner(User $owner, array $filters = [], int $perPage = 10): LengthAwarePaginator
