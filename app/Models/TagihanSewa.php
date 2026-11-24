@@ -34,6 +34,9 @@ class TagihanSewa extends Model
         'tanggal_bayar',
         'auto_debit',
         'catatan',
+        'wa_terkirim_pada',
+        'wa_terkirim_count',
+        'wa_terakhir_status',
     ];
 
     protected function casts(): array
@@ -43,6 +46,8 @@ class TagihanSewa extends Model
             'periode_sewa_selesai'     => 'date',
             'jatuh_tempo'              => 'datetime',
             'tanggal_bayar'            => 'datetime',
+            'wa_terkirim_pada'         => 'datetime',
+            'wa_terkirim_count'        => 'integer',
             'biaya_sewa'               => 'integer',
             'biaya_listrik_air'        => 'integer',
             'biaya_kebersihan_keamanan' => 'integer',
@@ -50,6 +55,11 @@ class TagihanSewa extends Model
             'total_tagihan'            => 'integer',
             'auto_debit'               => 'boolean',
         ];
+    }
+
+    public function getWaTerkirimHariIniAttribute(): bool
+    {
+        return $this->wa_terkirim_pada ? $this->wa_terkirim_pada->isToday() : false;
     }
 
     protected static function booted(): void

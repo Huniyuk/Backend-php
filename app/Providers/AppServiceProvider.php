@@ -20,11 +20,13 @@ use App\Services\Contracts\LaporanKerusakanServiceInterface;
 use App\Services\Contracts\NotifikasiServiceInterface;
 use App\Services\Contracts\PaymentGatewayServiceInterface;
 use App\Services\Contracts\TagihanSewaServiceInterface;
+use App\Services\Contracts\WhatsAppNotificationServiceInterface;
 use App\Services\Implementasi\Auth\AuthService;
 use App\Services\Implementasi\LaporanKerusakanService;
 use App\Services\Implementasi\MidtransPaymentService;
 use App\Services\Implementasi\NotifikasiService;
 use App\Services\Implementasi\TagihanSewaService;
+use App\Services\Implementasi\WhatsAppNotificationService;
 use Illuminate\Support\ServiceProvider;
 use App\Services\Contracts\KostServicesInterface;
 use App\Services\Implementasi\Admin\UserManagementService;
@@ -104,6 +106,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(TagihanSewaServiceInterface::class, TagihanSewaService::class);
         $this->app->bind(NotifikasiRepositoryInterface::class, NotifikasiRepository::class);
         $this->app->bind(NotifikasiServiceInterface::class, NotifikasiService::class);
+        $this->app->bind(WhatsAppNotificationServiceInterface::class, WhatsAppNotificationService::class);
     }
 
     public function boot(): void
