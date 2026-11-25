@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Models\Informasi;
 use App\Models\Kategori;
 use App\Models\Kost;
 use App\Models\Role;
+use App\Models\Ulasan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -36,30 +38,42 @@ class KostManagementTest extends TestCase
         $this->penghuni->assignRole(RoleName::PENGHUNI_KOS);
     }
 
-    public function test_owner_can_create_kategori(): void
+    public function test_owner_can_create_and_delete_kategori(): void
     {
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/owner/tambah_kategori', [
+            ->postJson('/api/owner/add-category', [
                 'nama_kategori' => 'Kost Putra',
             ]);
 
-        $response->assertStatus(200)
+        $response->assertStatus(201)
             ->assertJson([
                 'success' => true,
-                'message' => 'tambah kategori berhasil',
+                'message' => 'Kategori berhasil ditambahkan.',
             ]);
 
+        $kategoriId = $response->json('data.id');
         $this->assertDatabaseHas('kategori', [
+            'kategori_id'   => $kategoriId,
             'nama_kategori' => 'Kost Putra',
         ]);
+
+        $deleteRes = $this->actingAs($this->owner, 'sanctum')
+            ->deleteJson("/api/owner/delete-category/{$kategoriId}");
+
+        $deleteRes->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'message' => 'Kategori berhasil dihapus.',
+            ]);
     }
 
     public function test_owner_cannot_create_kategori_with_invalid_data(): void
     {
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/owner/tambah_kategori', []);
+            ->postJson('/api/owner/add-category', []);
 
         $response->assertStatus(422)
+            ->assertJson(['success' => false])
             ->assertJsonValidationErrors(['nama_kategori']);
     }
 
@@ -78,12 +92,12 @@ class KostManagementTest extends TestCase
         ];
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/owner/tambah_kost', $payload);
+            ->postJson('/api/owner/add-kost', $payload);
 
-        $response->assertStatus(200)
+        $response->assertStatus(201)
             ->assertJson([
                 'success' => true,
-                'message' => 'kost berhasil ditambahkan',
+                'message' => 'Kost berhasil ditambahkan.',
             ]);
 
         $this->assertDatabaseHas('kosts', [
@@ -92,7 +106,7 @@ class KostManagementTest extends TestCase
         ]);
     }
 
-    public function test_owner_can_view_all_kosts(): void
+    public function test_owner_can_view_all_kosts_with_pagination(): void
     {
         Kost::create([
             'nama_kost'    => 'Kost Bunga',
@@ -102,13 +116,11 @@ class KostManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->getJson('/api/owner/lihat_semua');
+            ->getJson('/api/owner/view-all');
 
         $response->assertStatus(200)
-            ->assertJson([
-                'success' => true,
-                'message' => 'semua kost',
-            ]);
+            ->assertJson(['success' => true])
+            ->assertJsonStructure(['success', 'message', 'data', 'meta' => ['current_page', 'last_page', 'per_page', 'total']]);
     }
 
     public function test_owner_can_view_single_kost(): void
@@ -121,12 +133,12 @@ class KostManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->getJson("/api/owner/lihat_kost/{$kost->kost_id}");
+            ->getJson("/api/owner/view-kost/{$kost->kost_id}");
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'data berhasil ditampilkan',
+                'message' => 'Data kost berhasil ditampilkan.',
             ]);
     }
 
@@ -147,18 +159,44 @@ class KostManagementTest extends TestCase
         ];
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->patchJson('/api/owner/ubah_kost', $payload);
+            ->patchJson('/api/owner/update-kost', $payload);
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'berhasil mengubah kost',
+                'message' => 'Berhasil mengubah kost.',
             ]);
 
         $this->assertDatabaseHas('kosts', [
             'kost_id'   => $kost->kost_id,
             'nama_kost' => 'Kost Baru',
         ]);
+    }
+
+    public function test_owner_cannot_update_or_delete_other_owner_kost(): void
+    {
+        $otherOwner = User::factory()->create();
+        $otherOwner->assignRole(RoleName::OWNER_KOS);
+
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Milik Owner Lain',
+            'jumlah_kamar' => 5,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $otherOwner->id,
+        ]);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->patchJson('/api/owner/update-kost', [
+                'kost_id'   => $kost->kost_id,
+                'nama_kost' => 'Hack Kost',
+            ])
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->deleteJson("/api/owner/delete-kost/{$kost->kost_id}")
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
     }
 
     public function test_owner_can_delete_kost(): void
@@ -171,12 +209,12 @@ class KostManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->deleteJson("/api/owner/hapus_kost/{$kost->kost_id}");
+            ->deleteJson("/api/owner/delete-kost/{$kost->kost_id}");
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'data kost berhasil dihapus',
+                'message' => 'Data kost berhasil dihapus.',
             ]);
 
         $this->assertDatabaseMissing('kosts', [
@@ -194,13 +232,10 @@ class KostManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/admin/lihat_semua');
+            ->getJson('/api/admin/view-all');
 
         $response->assertStatus(200)
-            ->assertJson([
-                'success' => true,
-                'message' => 'semua kost',
-            ]);
+            ->assertJson(['success' => true]);
     }
 
     public function test_admin_can_view_single_kost(): void
@@ -213,12 +248,12 @@ class KostManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'sanctum')
-            ->getJson("/api/admin/lihat_kost/{$kost->kost_id}");
+            ->getJson("/api/admin/view-kost/{$kost->kost_id}");
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'data berhasil ditampilkan',
+                'message' => 'Data kost berhasil ditampilkan.',
             ]);
     }
 
@@ -241,12 +276,12 @@ class KostManagementTest extends TestCase
         ];
 
         $response = $this->actingAs($this->admin, 'sanctum')
-            ->patchJson('/api/admin/ubah_kost', $payload);
+            ->patchJson('/api/admin/update-kost', $payload);
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'berhasil mengubah kost',
+                'message' => 'Berhasil mengubah kost.',
             ]);
 
         $this->assertDatabaseHas('kosts', [
@@ -266,12 +301,12 @@ class KostManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'sanctum')
-            ->deleteJson("/api/admin/hapus_kost/{$kost->kost_id}");
+            ->deleteJson("/api/admin/delete-kost/{$kost->kost_id}");
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'data kost berhasil dihapus',
+                'message' => 'Data kost berhasil dihapus.',
             ]);
 
         $this->assertDatabaseMissing('kosts', [
@@ -279,59 +314,134 @@ class KostManagementTest extends TestCase
         ]);
     }
 
-    public function test_penghuni_can_view_all_kosts(): void
+    public function test_penghuni_can_view_all_and_single_kost(): void
     {
-        Kost::create([
+        $kost = Kost::create([
             'nama_kost'    => 'Kost Penghuni View',
             'jumlah_kamar' => 6,
             'status_kamar' => 'tersedia',
             'user_id'      => $this->owner->id,
         ]);
 
-        $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/lihat_semua');
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->getJson('/api/tenant/view-all')
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
 
-        $response->assertStatus(200)
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->getJson("/api/tenant/view-kost/{$kost->kost_id}")
+            ->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'semua kost',
+                'message' => 'Data kost berhasil ditampilkan.',
             ]);
     }
 
-    public function test_penghuni_can_view_single_kost(): void
+    public function test_owner_can_manage_informasi_and_fasilitas(): void
+    {
+        $infoRes = $this->actingAs($this->owner, 'sanctum')
+            ->postJson('/api/owner/add-information', ['informasi' => 'Parkir luas aman 24 jam']);
+
+        $infoRes->assertStatus(201)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.informasi', 'Parkir luas aman 24 jam');
+
+        $infoId = $infoRes->json('data.id');
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/view-information/{$infoId}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.id', $infoId);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson('/api/owner/view-information-all')
+            ->assertStatus(200)
+            ->assertJsonStructure(['success', 'message', 'data', 'meta']);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->patchJson("/api/owner/update-information/{$infoId}", ['informasi' => 'Parkir luas CCTV'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.informasi', 'Parkir luas CCTV');
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->deleteJson("/api/owner/delete-information/{$infoId}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('informasi', ['informasi_id' => $infoId]);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->postJson('/api/owner/add-facility', ['nama_fasilitas' => 'Wi-Fi 100 Mbps'])
+            ->assertStatus(201)
+            ->assertJsonPath('data.nama_fasilitas', 'Wi-Fi 100 Mbps');
+    }
+
+    public function test_tenant_can_manage_own_ulasan_and_cannot_modify_other_user_ulasan(): void
     {
         $kost = Kost::create([
-            'nama_kost'    => 'Kost Penghuni Detail',
-            'jumlah_kamar' => 4,
+            'nama_kost'    => 'Kost Review',
+            'jumlah_kamar' => 5,
             'status_kamar' => 'tersedia',
             'user_id'      => $this->owner->id,
         ]);
 
-        $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_kost/{$kost->kost_id}");
-
-        $response->assertStatus(200)
-            ->assertJson([
-                'success' => true,
-                'message' => 'data berhasil ditampilkan',
+        $createRes = $this->actingAs($this->penghuni, 'sanctum')
+            ->postJson('/api/tenant/reviews', [
+                'nama_kost' => 'Kost Review',
+                'rating'    => 5,
+                'komentar'  => 'Sangat nyaman',
             ]);
+
+        $createRes->assertStatus(201)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.rating', 5);
+
+        $ulasanId = $createRes->json('data.ulasan_id');
+
+        $otherTenant = User::factory()->create();
+        $otherTenant->assignRole(RoleName::PENGHUNI_KOS);
+
+        $this->actingAs($otherTenant, 'sanctum')
+            ->patchJson("/api/tenant/update-reviews/{$ulasanId}", [
+                'nama_kost' => 'Kost Review',
+                'rating'    => 1,
+                'komentar'  => 'Spam',
+            ])
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
+
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->patchJson("/api/tenant/update-reviews/{$ulasanId}", [
+                'nama_kost' => 'Kost Review',
+                'rating'    => 4,
+                'komentar'  => 'Cukup nyaman',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.rating', 4);
+
+        $this->getJson('/api/view-all-reviews')
+            ->assertStatus(200)
+            ->assertJsonStructure(['success', 'message', 'data', 'meta']);
+
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->deleteJson("/api/tenant/delete-reviews/{$ulasanId}")
+            ->assertStatus(200);
     }
 
     public function test_tenant_cannot_access_owner_or_admin_routes(): void
     {
         $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson('/api/owner/tambah_kategori', ['nama_kategori' => 'VIP'])
+            ->postJson('/api/owner/add-category', ['nama_kategori' => 'VIP'])
             ->assertStatus(403);
 
         $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/admin/lihat_semua')
+            ->getJson('/api/admin/view-all')
             ->assertStatus(403);
     }
 
     public function test_unauthenticated_user_cannot_access_protected_routes(): void
     {
-        $this->getJson('/api/penghuni/lihat_semua')->assertStatus(401);
-        $this->getJson('/api/owner/lihat_semua')->assertStatus(401);
-        $this->getJson('/api/admin/lihat_semua')->assertStatus(401);
+        $this->getJson('/api/tenant/view-all')->assertStatus(401)->assertJson(['success' => false]);
+        $this->getJson('/api/owner/view-all')->assertStatus(401)->assertJson(['success' => false]);
+        $this->getJson('/api/admin/view-all')->assertStatus(401)->assertJson(['success' => false]);
     }
 }

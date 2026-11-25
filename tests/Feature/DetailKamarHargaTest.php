@@ -51,9 +51,10 @@ class DetailKamarHargaTest extends TestCase
     public function test_detail_kost_menampilkan_info_harga_dan_promo(): void
     {
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_detail_kost/{$this->kost->kost_id}");
+            ->getJson("/api/tenant/view-kost-details/{$this->kost->kost_id}");
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.harga.sewa_per_bulan', 1850000)
             ->assertJsonPath('data.harga.sewa_per_bulan_setelah_diskon', 1850000)
             ->assertJsonPath('data.harga.hemat_per_bulan', 0)
@@ -66,7 +67,7 @@ class DetailKamarHargaTest extends TestCase
     public function test_simulasi_harga_default_1_bulan_1_orang(): void
     {
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_detail_kost/{$this->kost->kost_id}");
+            ->getJson("/api/tenant/view-kost-details/{$this->kost->kost_id}");
 
         $response->assertStatus(200);
 
@@ -76,7 +77,6 @@ class DetailKamarHargaTest extends TestCase
         $this->assertEquals(1, $simulasi['jumlah_orang']);
         $this->assertEquals(1, $simulasi['jumlah_input_nama']);
         $this->assertCount(1, $simulasi['input_nama_penghuni']);
-        // sewa: 1.850.000, listrik/air: 150.000 * 1 orang, kebersihan: 100.000
         $this->assertEquals(1850000, $simulasi['rincian']['subtotal_sewa']);
         $this->assertEquals(150000, $simulasi['rincian']['subtotal_listrik_air']);
         $this->assertEquals(100000, $simulasi['rincian']['subtotal_kebersihan']);
@@ -99,17 +99,17 @@ class DetailKamarHargaTest extends TestCase
             'kapasitas_per_kamar'       => 2,
         ]);
 
-        $res1 = $this->getJson("/api/lihat_detail_kost/{$kostSederhana->kost_id}?durasi_bulan=1");
+        $res1 = $this->getJson("/api/view-kost-details/{$kostSederhana->kost_id}?durasi_bulan=1");
         $res1->assertStatus(200)
             ->assertJsonPath('data.simulasi_harga.rincian.subtotal_sewa', 10000)
             ->assertJsonPath('data.simulasi_harga.total_tagihan', 10000);
 
-        $res2 = $this->getJson("/api/lihat_detail_kost/{$kostSederhana->kost_id}?durasi_bulan=2");
+        $res2 = $this->getJson("/api/view-kost-details/{$kostSederhana->kost_id}?durasi_bulan=2");
         $res2->assertStatus(200)
             ->assertJsonPath('data.simulasi_harga.rincian.subtotal_sewa', 20000)
             ->assertJsonPath('data.simulasi_harga.total_tagihan', 20000);
 
-        $res3 = $this->getJson("/api/lihat_detail_kost/{$kostSederhana->kost_id}?durasi_bulan=3");
+        $res3 = $this->getJson("/api/view-kost-details/{$kostSederhana->kost_id}?durasi_bulan=3");
         $res3->assertStatus(200)
             ->assertJsonPath('data.simulasi_harga.rincian.subtotal_sewa', 30000)
             ->assertJsonPath('data.simulasi_harga.total_tagihan', 30000);
@@ -118,7 +118,7 @@ class DetailKamarHargaTest extends TestCase
     public function test_simulasi_harga_2_bulan_1_orang(): void
     {
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_detail_kost/{$this->kost->kost_id}?durasi_bulan=2&jumlah_orang=1");
+            ->getJson("/api/tenant/view-kost-details/{$this->kost->kost_id}?durasi_bulan=2&jumlah_orang=1");
 
         $response->assertStatus(200);
 
@@ -135,7 +135,7 @@ class DetailKamarHargaTest extends TestCase
     public function test_pilih_2_orang_menghasilkan_2_inputan_nama_dan_update_biaya_listrik(): void
     {
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_detail_kost/{$this->kost->kost_id}?durasi_bulan=2&jumlah_orang=2");
+            ->getJson("/api/tenant/view-kost-details/{$this->kost->kost_id}?durasi_bulan=2&jumlah_orang=2");
 
         $response->assertStatus(200);
 
@@ -147,14 +147,9 @@ class DetailKamarHargaTest extends TestCase
         $this->assertCount(2, $simulasi['input_nama_penghuni']);
         $this->assertEquals('nama_penghuni_1', $simulasi['input_nama_penghuni'][0]['field']);
         $this->assertEquals('nama_penghuni_2', $simulasi['input_nama_penghuni'][1]['field']);
-
-        // sewa: 1.850.000 * 2 = 3.700.000
         $this->assertEquals(3700000, $simulasi['rincian']['subtotal_sewa']);
-        // listrik/air: 150.000 * 2 orang * 2 bulan = 600.000
         $this->assertEquals(600000, $simulasi['rincian']['subtotal_listrik_air']);
-        // kebersihan: 100.000 * 2 = 200.000
         $this->assertEquals(200000, $simulasi['rincian']['subtotal_kebersihan']);
-        // total: 4.500.000
         $this->assertEquals(4500000, $simulasi['total_tagihan']);
     }
 
@@ -163,7 +158,7 @@ class DetailKamarHargaTest extends TestCase
         $this->kost->update(['diskon_persen' => 10]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_detail_kost/{$this->kost->kost_id}?durasi_bulan=2&jumlah_orang=1");
+            ->getJson("/api/tenant/view-kost-details/{$this->kost->kost_id}?durasi_bulan=2&jumlah_orang=1");
 
         $response->assertStatus(200)
             ->assertJsonPath('data.harga.ada_promo', true)
@@ -173,8 +168,6 @@ class DetailKamarHargaTest extends TestCase
 
         $simulasi = $response->json('data.simulasi_harga');
 
-        // Diskon 10% dari harga sewa 1.850.000 = 185.000/bulan -> netto 1.665.000/bulan
-        // 2 bulan: sewa netto 3.330.000 + listrik 300.000 + kebersihan 200.000 = 3.830.000
         $this->assertEquals(10, $simulasi['rincian']['diskon_persen']);
         $this->assertEquals(185000, $simulasi['rincian']['diskon_per_bulan']);
         $this->assertEquals(370000, $simulasi['rincian']['total_diskon']);
@@ -191,8 +184,7 @@ class DetailKamarHargaTest extends TestCase
             'biaya_kebersihan_keamanan' => 0,
         ]);
 
-        // 1 bulan: 1.950.000 - 100.000 = 1.850.000 (sesuai UI Figma)
-        $res1 = $this->getJson("/api/lihat_detail_kost/{$this->kost->kost_id}?durasi_bulan=1");
+        $res1 = $this->getJson("/api/view-kost-details/{$this->kost->kost_id}?durasi_bulan=1");
         $res1->assertStatus(200)
             ->assertJsonPath('data.harga.ada_promo', true)
             ->assertJsonPath('data.harga.sewa_per_bulan', 1950000)
@@ -202,8 +194,7 @@ class DetailKamarHargaTest extends TestCase
             ->assertJsonPath('data.simulasi_harga.rincian.subtotal_sewa', 1850000)
             ->assertJsonPath('data.simulasi_harga.total_tagihan', 1850000);
 
-        // 2 bulan: 1.850.000 + 1.850.000 = 3.700.000 (total diskon = 200.000)
-        $res2 = $this->getJson("/api/lihat_detail_kost/{$this->kost->kost_id}?durasi_bulan=2");
+        $res2 = $this->getJson("/api/view-kost-details/{$this->kost->kost_id}?durasi_bulan=2");
         $res2->assertStatus(200)
             ->assertJsonPath('data.simulasi_harga.rincian.subtotal_sewa_asli', 3900000)
             ->assertJsonPath('data.simulasi_harga.rincian.total_diskon', 200000)
@@ -222,14 +213,12 @@ class DetailKamarHargaTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_detail_kost/{$this->kost->kost_id}?durasi_bulan=1&jumlah_orang=1");
+            ->getJson("/api/tenant/view-kost-details/{$this->kost->kost_id}?durasi_bulan=1&jumlah_orang=1");
 
         $response->assertStatus(200);
 
         $simulasi = $response->json('data.simulasi_harga');
 
-        // Harga sewa 1.000.000 -> 10% (100.000) + nominal (50.000) = diskon 150.000/bln -> netto 850.000
-        // Total 1 bln = 850.000 + 150.000 + 100.000 = 1.100.000
         $this->assertEquals(150000, $simulasi['rincian']['total_diskon']);
         $this->assertEquals(850000, $simulasi['rincian']['subtotal_sewa']);
         $this->assertEquals(1100000, $simulasi['total_tagihan']);
@@ -247,13 +236,12 @@ class DetailKamarHargaTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/lihat_detail_kost/{$kostSingle->kost_id}?durasi_bulan=1&jumlah_orang=2");
+            ->getJson("/api/tenant/view-kost-details/{$kostSingle->kost_id}?durasi_bulan=1&jumlah_orang=2");
 
         $response->assertStatus(200);
 
         $simulasi = $response->json('data.simulasi_harga');
 
-        // Kapasitas maks 1 -> dibatasi ke 1 orang dan 1 input nama
         $this->assertEquals(1, $simulasi['jumlah_orang']);
         $this->assertEquals(1, $simulasi['kapasitas_maks']);
         $this->assertEquals(1, $simulasi['jumlah_input_nama']);
@@ -263,7 +251,7 @@ class DetailKamarHargaTest extends TestCase
     public function test_owner_bisa_set_diskon_saat_buat_kost(): void
     {
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/owner/tambah_kost', [
+            ->postJson('/api/owner/add-kost', [
                 'nama_kost'                 => 'Kos Test Diskon',
                 'jumlah_kamar'              => 5,
                 'status_kamar'              => 'tersedia',
@@ -275,7 +263,8 @@ class DetailKamarHargaTest extends TestCase
                 'kapasitas_per_kamar'       => 3,
             ]);
 
-        $response->assertStatus(200)
+        $response->assertStatus(201)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.harga', 1000000)
             ->assertJsonPath('data.harga_setelah_diskon', 800000)
             ->assertJsonPath('data.hemat_per_bulan', 200000)
@@ -294,7 +283,7 @@ class DetailKamarHargaTest extends TestCase
     public function test_owner_bisa_update_parsial_diskon_dan_reset_ke_nol(): void
     {
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->patchJson('/api/owner/ubah_kost', [
+            ->patchJson('/api/owner/update-kost', [
                 'kost_id'           => $this->kost->kost_id,
                 'diskon_persen'     => 20,
                 'biaya_listrik_air' => 200000,
@@ -308,9 +297,8 @@ class DetailKamarHargaTest extends TestCase
         $this->assertEquals(20, $this->kost->diskon_persen);
         $this->assertEquals(200000, $this->kost->biaya_listrik_air);
 
-        // Reset diskon kembali ke 0
         $resetRes = $this->actingAs($this->owner, 'sanctum')
-            ->patchJson('/api/owner/ubah_kost', [
+            ->patchJson('/api/owner/update-kost', [
                 'kost_id'        => $this->kost->kost_id,
                 'diskon_persen'  => 0,
                 'diskon_nominal' => 0,
@@ -323,14 +311,17 @@ class DetailKamarHargaTest extends TestCase
 
     public function test_detail_kost_via_public_route_menampilkan_harga_lengkap(): void
     {
-        $response = $this->getJson("/api/lihat_detail_kost/{$this->kost->kost_id}");
+        $response = $this->getJson("/api/view-kost-details/{$this->kost->kost_id}");
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.harga.sewa_per_bulan', 1850000)
             ->assertJsonPath('data.harga.biaya_listrik_air_per_orang', 150000)
             ->assertJsonPath('data.harga.biaya_kebersihan_keamanan', 100000)
             ->assertJsonPath('data.harga.kapasitas_per_kamar', 2)
             ->assertJsonStructure([
+                'success',
+                'message',
                 'data' => [
                     'harga' => [
                         'sewa_per_bulan',
@@ -368,13 +359,14 @@ class DetailKamarHargaTest extends TestCase
             ]);
     }
 
-    public function test_public_simulasi_harga_dengan_query_params(): void
+    public function test_public_simulasi_harga_dengan_query_params_dan_v1_alias(): void
     {
         $response = $this->getJson(
-            "/api/lihat_detail_kost/{$this->kost->kost_id}?durasi_bulan=3&jumlah_orang=2"
+            "/api/v1/view-kost-details-full/{$this->kost->kost_id}?durasi_bulan=3&jumlah_orang=2"
         );
 
-        $response->assertStatus(200);
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true);
 
         $simulasi = $response->json('data.simulasi_harga');
 
@@ -382,13 +374,9 @@ class DetailKamarHargaTest extends TestCase
         $this->assertEquals(2, $simulasi['jumlah_orang']);
         $this->assertEquals(2, $simulasi['jumlah_input_nama']);
         $this->assertCount(2, $simulasi['input_nama_penghuni']);
-        // sewa: 1.850.000 * 3 = 5.550.000
         $this->assertEquals(5550000, $simulasi['rincian']['subtotal_sewa']);
-        // listrik: 150.000 * 2 * 3 = 900.000
         $this->assertEquals(900000, $simulasi['rincian']['subtotal_listrik_air']);
-        // kebersihan: 100.000 * 3 = 300.000
         $this->assertEquals(300000, $simulasi['rincian']['subtotal_kebersihan']);
-        // total: 6.750.000
         $this->assertEquals(6750000, $simulasi['total_tagihan']);
     }
 
