@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Enums\KategoriNotifikasi;
+use App\Enums\RoleName;
 use App\Models\Kost;
 use App\Models\Notifikasi;
 use App\Models\PengaturanNotifikasi;
@@ -23,15 +24,41 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
         parent::__construct($model);
     }
 
+    /**
+     * Cek apakah user memiliki peran admin sistem.
+     */
+    protected function isAdmin(User $user): bool
+    {
+        return $user->hasRole(RoleName::ADMIN->value);
+    }
+
     public function getNotifikasiForUser(User $user, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         $perPage = min(max($perPage, 1), 100);
-        $query = $this->model->newQuery()->where('user_id', $user->id);
+        $query = $this->model->newQuery()->with(['user', 'user.roles']);
 
+        // Jika bukan admin, hanya ambil notifikasi miliknya sendiri
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        } else {
+            // Khusus admin: dapat memfilter berdasarkan user_id atau role jika disediakan
+            if (!empty($filters['user_id'])) {
+                $query->where('user_id', $filters['user_id']);
+            }
+            if (!empty($filters['role'])) {
+                $role = $filters['role'];
+                $query->whereHas('user', function ($uq) use ($role) {
+                    $uq->whereHas('roles', fn($rq) => $rq->where('name', $role));
+                });
+            }
+        }
+
+        // Filter Kategori (tab)
         if (!empty($filters['kategori']) && $filters['kategori'] !== KategoriNotifikasi::SEMUA->value) {
             $query->where('kategori', $filters['kategori']);
         }
 
+        // Filter Status Pembacaan
         if (!empty($filters['status'])) {
             if ($filters['status'] === 'belum_dibaca') {
                 $query->whereNull('dibaca_pada');
@@ -40,6 +67,7 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
             }
         }
 
+        // Filter Rentang Waktu
         if (!empty($filters['rentang_waktu'])) {
             match ($filters['rentang_waktu']) {
                 'hari_ini' => $query->whereDate('created_at', now()->today()),
@@ -49,13 +77,18 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
             };
         }
 
+        // Filter Pencarian
         if (!empty($filters['search'])) {
             $search = '%' . $filters['search'] . '%';
             $query->where(function ($q) use ($search) {
                 $q->where('judul', 'like', $search)
                     ->orWhere('pesan', 'like', $search)
                     ->orWhere('referensi_nomor', 'like', $search)
-                    ->orWhere('pengirim_nama', 'like', $search);
+                    ->orWhere('pengirim_nama', 'like', $search)
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', $search)
+                            ->orWhere('email', 'like', $search);
+                    });
             });
         }
 
@@ -64,25 +97,33 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
 
     public function getUnreadForUser(User $user, int $limit = 5): Collection
     {
-        return $this->model->newQuery()
-            ->where('user_id', $user->id)
-            ->whereNull('dibaca_pada')
-            ->latest('created_at')
+        $query = $this->model->newQuery()->with(['user', 'user.roles'])->whereNull('dibaca_pada');
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->latest('created_at')
             ->limit($limit)
             ->get();
     }
 
     public function countUnreadForUser(User $user): int
     {
-        return $this->model->newQuery()
-            ->where('user_id', $user->id)
-            ->whereNull('dibaca_pada')
-            ->count();
+        $query = $this->model->newQuery()->whereNull('dibaca_pada');
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->count();
     }
 
     public function countByCategoryForUser(User $user): array
     {
-        $baseQuery = $this->model->newQuery()->where('user_id', $user->id);
+        $baseQuery = $this->isAdmin($user)
+            ? $this->model->newQuery()
+            : $this->model->newQuery()->where('user_id', $user->id);
 
         return [
             'semua'              => (clone $baseQuery)->count(),
@@ -95,10 +136,13 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
 
     public function findByIdForUser(string $id, User $user): ?Notifikasi
     {
-        return $this->model->newQuery()
-            ->where('user_id', $user->id)
-            ->where('id', $id)
-            ->first();
+        $query = $this->model->newQuery()->with(['user', 'user.roles'])->where('id', $id);
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->first();
     }
 
     public function markAsRead(string $id, User $user): bool
@@ -117,10 +161,13 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
 
     public function markAllAsRead(User $user): int
     {
-        return $this->model->newQuery()
-            ->where('user_id', $user->id)
-            ->whereNull('dibaca_pada')
-            ->update(['dibaca_pada' => now()]);
+        $query = $this->model->newQuery()->whereNull('dibaca_pada');
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->update(['dibaca_pada' => now()]);
     }
 
     public function deleteForUser(string $id, User $user): bool

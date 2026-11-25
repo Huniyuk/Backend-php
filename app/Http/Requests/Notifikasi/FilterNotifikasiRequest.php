@@ -22,6 +22,8 @@ class FilterNotifikasiRequest extends FormRequest
             'search'        => ['nullable', 'string', 'max:100'],
             'per_page'      => ['nullable', 'integer', 'min:1', 'max:100'],
             'page'          => ['nullable', 'integer', 'min:1'],
+            'user_id'       => ['nullable', 'string'],
+            'role'          => ['nullable', 'string'],
         ];
     }
 }

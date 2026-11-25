@@ -427,6 +427,136 @@ class NotifikasiTest extends TestCase
             ->assertJsonPath('data.0.judul', 'Listing Kos Baru Memerlukan Verifikasi');
     }
 
+    public function test_admin_dapat_melihat_semua_notifikasi_dari_penghuni_dan_owner(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::ADMIN);
+
+        // Notifikasi untuk Penghuni
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+            'label_badge' => 'JATUH TEMPO',
+            'judul'       => 'Tagihan Sewa Penghuni Telah Terbit',
+            'pesan'       => 'Harap bayar tepat waktu.',
+        ]);
+
+        // Notifikasi untuk Owner
+        Notifikasi::create([
+            'user_id'     => $this->owner->id,
+            'kategori'    => KategoriNotifikasi::KEUANGAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::DANA_MASUK->value,
+            'label_badge' => 'DANA MASUK',
+            'judul'       => 'Dana Sewa Masuk ke Rekening Owner',
+            'pesan'       => 'Dana sewa kamar 101 telah diterima.',
+        ]);
+
+        // Notifikasi untuk Admin
+        Notifikasi::create([
+            'user_id'     => $admin->id,
+            'kategori'    => KategoriNotifikasi::VERIFIKASI->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::VERIFIKASI_LISTING->value,
+            'label_badge' => 'VERIFIKASI KOST',
+            'judul'       => 'Listing Kos Baru Memerlukan Verifikasi',
+            'pesan'       => 'Owner Bambang mengajukan kos baru.',
+        ]);
+
+        // Admin mengakses daftar notifikasi
+        $response = $this->actingAs($admin)
+            ->getJson('/api/admin/notifications');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('unread_total', 3)
+            ->assertJsonPath('counts_by_category.semua', 3);
+
+        $this->assertCount(3, $response->json('data'));
+
+        // Cek bahwa semua judul notifikasi ada di daftar
+        $titles = collect($response->json('data'))->pluck('judul')->all();
+        $this->assertContains('Tagihan Sewa Penghuni Telah Terbit', $titles);
+        $this->assertContains('Dana Sewa Masuk ke Rekening Owner', $titles);
+        $this->assertContains('Listing Kos Baru Memerlukan Verifikasi', $titles);
+
+        // Penghuni tetap hanya melihat 1 notifikasi miliknya sendiri
+        $penghuniRes = $this->actingAs($this->penghuni)->getJson('/api/tenant/notifications');
+        $penghuniRes->assertStatus(200)
+            ->assertJsonPath('success', true);
+        $this->assertCount(1, $penghuniRes->json('data'));
+        $this->assertEquals('Tagihan Sewa Penghuni Telah Terbit', $penghuniRes->json('data.0.judul'));
+
+        // Owner tetap hanya melihat 1 notifikasi miliknya sendiri
+        $ownerRes = $this->actingAs($this->owner)->getJson('/api/owner/notifications');
+        $ownerRes->assertStatus(200)
+            ->assertJsonPath('success', true);
+        $this->assertCount(1, $ownerRes->json('data'));
+        $this->assertEquals('Dana Sewa Masuk ke Rekening Owner', $ownerRes->json('data.0.judul'));
+    }
+
+    public function test_admin_dapat_melihat_summary_mencakup_seluruh_notifikasi_sistem(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::ADMIN);
+
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+            'label_badge' => 'JATUH TEMPO',
+            'judul'       => 'Notif Penghuni',
+            'pesan'       => 'Pesan',
+        ]);
+
+        Notifikasi::create([
+            'user_id'     => $this->owner->id,
+            'kategori'    => KategoriNotifikasi::KEUANGAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::DANA_MASUK->value,
+            'label_badge' => 'DANA MASUK',
+            'judul'       => 'Notif Owner',
+            'pesan'       => 'Pesan',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->getJson('/api/admin/notifications/summary');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.unread_total', 2);
+    }
+
+    public function test_admin_dapat_filter_notifikasi_berdasarkan_role_target(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::ADMIN);
+
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+            'label_badge' => 'JATUH TEMPO',
+            'judul'       => 'Notif Khusus Penghuni',
+            'pesan'       => 'Pesan',
+        ]);
+
+        Notifikasi::create([
+            'user_id'     => $this->owner->id,
+            'kategori'    => KategoriNotifikasi::KEUANGAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::DANA_MASUK->value,
+            'label_badge' => 'DANA MASUK',
+            'judul'       => 'Notif Khusus Owner',
+            'pesan'       => 'Pesan',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->getJson('/api/admin/notifications?role=penghuni_kos');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true);
+        $this->assertCount(1, $response->json('data'));
+        $this->assertEquals('Notif Khusus Penghuni', $response->json('data.0.judul'));
+    }
+
     public function test_owner_mendapat_notifikasi_saat_laporan_kerusakan_baru_masuk(): void
     {
         $response = $this->actingAs($this->penghuni)
