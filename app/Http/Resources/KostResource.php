@@ -18,24 +18,32 @@ class KostResource extends JsonResource
             return [];
         }
 
+        $hargaBulanan = $this->resource->hitungHargaSewaPerBulan();
+
         return [
-
-            "id" => $this->kost_id,
-            "nama_kost" => $this->nama_kost,
-            'harga' => $this->harga,
-            'alamat' => $this->alamat,
-            'status_verifikasi' => $this->status_verifikasi,
-            'foto_kost' => $this->foto_kost,
+            'id'                        => $this->kost_id,
+            'nama_kost'                 => $this->nama_kost,
+            'harga'                     => $hargaBulanan['sewa_per_bulan'],
+            'harga_setelah_diskon'      => $hargaBulanan['sewa_per_bulan_setelah_diskon'],
+            'hemat_per_bulan'           => $hargaBulanan['hemat_per_bulan'],
+            'ada_promo'                 => $hargaBulanan['ada_promo'],
+            'diskon_persen'             => $hargaBulanan['diskon_persen'],
+            'diskon_nominal'            => $hargaBulanan['diskon_nominal'],
+            'biaya_listrik_air'         => $this->biaya_listrik_air ?? 0,
+            'biaya_kebersihan_keamanan' => $this->biaya_kebersihan_keamanan ?? 0,
+            'kapasitas_per_kamar'       => $this->kapasitas_per_kamar ?? 1,
+            'alamat'                    => $this->alamat,
+            'sisa_kamar'                => $this->sisa_kamar,
+            'status_verifikasi'         => $this->status_verifikasi,
+            'foto_kost'                 => $this->foto_kost,
             'kategori' => [
-                'nama_kategori' => $this->kategori?->nama_kategori
-
-                
+                'nama_kategori' => $this->kategori?->nama_kategori,
             ],
             'fasilitas' => [
-
-                'nama_fasilitas' => $this->fasilitas->isEmpty() ? "Belum ada fasilitas" : $this->fasilitas->pluck('nama_fasilitas')
-            ]
-
+                'nama_fasilitas' => $this->fasilitas->isEmpty()
+                    ? 'Belum ada fasilitas'
+                    : $this->fasilitas->pluck('nama_fasilitas'),
+            ],
         ];
     }
 }

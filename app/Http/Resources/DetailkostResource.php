@@ -14,29 +14,55 @@ class DetailkostResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        if (is_null($this->resource)) {
+            return [];
+        }
+
+        $durasiBulan   = max(1, (int) $request->query('durasi_bulan', 1));
+        $kapasitasMaks = max(1, (int) ($this->kapasitas_per_kamar ?? 1));
+        $jumlahOrang   = max(1, min((int) $request->query('jumlah_orang', 1), $kapasitasMaks));
+
+        $hargaBulanan = $this->resource->hitungHargaSewaPerBulan();
+
         return [
-
-            "id" => $this->kost_id,
-            "nama_kost" => $this->nama_kost,
-            "jumlah_kamar" => $this->jumlah_kamar,
-            "status_kamar" => $this->status_kamar,
-            'harga' => $this->harga,
-            'alamat' => $this->alamat,
-            'deskripsi' => $this->deskripsi,
+            'id'                => $this->kost_id,
+            'nama_kost'         => $this->nama_kost,
+            'jumlah_kamar'      => $this->jumlah_kamar,
+            'sisa_kamar'        => $this->sisa_kamar,
+            'status_kamar'      => $this->status_kamar,
+            'alamat'            => $this->alamat,
+            'deskripsi'         => $this->deskripsi,
             'status_verifikasi' => $this->status_verifikasi,
-            'catatan_admin' => $this->catatan_admin,
-            'foto_kost' => $this->foto_kost,
+            'catatan_admin'     => $this->catatan_admin,
+            'foto_kost'         => $this->foto_kost,
+
             'kategori' => [
-                'nama_kategori' => $this->kategori?->nama_kategori
-
-                
+                'nama_kategori' => $this->kategori?->nama_kategori,
             ],
+
             'fasilitas' => [
+                'nama_fasilitas' => $this->fasilitas->isEmpty()
+                    ? 'Belum ada fasilitas'
+                    : $this->fasilitas->pluck('nama_fasilitas'),
+            ],
 
-                'nama_fasilitas' => $this->fasilitas->isEmpty() ? "Belum ada fasilitas" : $this->fasilitas->pluck('nama_fasilitas')
-            ]
+            'owner' => [
+                'nama' => $this->user?->name,
+            ],
 
+            'harga' => [
+                'sewa_per_bulan'                => $hargaBulanan['sewa_per_bulan'],
+                'sewa_per_bulan_setelah_diskon' => $hargaBulanan['sewa_per_bulan_setelah_diskon'],
+                'hemat_per_bulan'               => $hargaBulanan['hemat_per_bulan'],
+                'ada_promo'                     => $hargaBulanan['ada_promo'],
+                'biaya_listrik_air_per_orang'   => $this->biaya_listrik_air ?? 0,
+                'biaya_kebersihan_keamanan'     => $this->biaya_kebersihan_keamanan ?? 0,
+                'diskon_persen'                 => $hargaBulanan['diskon_persen'],
+                'diskon_nominal'                => $hargaBulanan['diskon_nominal'],
+                'kapasitas_per_kamar'           => $kapasitasMaks,
+            ],
 
+            'simulasi_harga' => $this->resource->hitungSimulasiHarga($durasiBulan, $jumlahOrang),
         ];
     }
 }
