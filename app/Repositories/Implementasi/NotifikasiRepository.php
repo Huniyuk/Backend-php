@@ -3,6 +3,7 @@
 namespace App\Repositories\Implementasi;
 
 use App\Enums\KategoriNotifikasi;
+use App\Enums\RoleName;
 use App\Models\Notifikasi;
 use App\Models\PengaturanNotifikasi;
 use App\Models\User;
@@ -12,9 +13,33 @@ use Illuminate\Database\Eloquent\Collection;
 
 class NotifikasiRepository implements NotifikasiRepositoryInterface
 {
+    /**
+     * Cek apakah user memiliki peran admin sistem.
+     */
+    protected function isAdmin(User $user): bool
+    {
+        return $user->hasRole(RoleName::ADMIN->value);
+    }
+
     public function getNotifikasiForUser(User $user, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        $query = Notifikasi::where('user_id', $user->id);
+        $query = Notifikasi::with(['user', 'user.roles']);
+
+        // Jika bukan admin, hanya ambil notifikasi miliknya sendiri
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        } else {
+            // Khusus admin: dapat memfilter berdasarkan user_id atau role jika disediakan
+            if (!empty($filters['user_id'])) {
+                $query->where('user_id', $filters['user_id']);
+            }
+            if (!empty($filters['role'])) {
+                $role = $filters['role'];
+                $query->whereHas('user', function ($uq) use ($role) {
+                    $uq->whereHas('roles', fn($rq) => $rq->where('name', $role));
+                });
+            }
+        }
 
         // Filter Kategori (tab)
         if (!empty($filters['kategori']) && $filters['kategori'] !== KategoriNotifikasi::SEMUA->value) {
@@ -52,7 +77,11 @@ class NotifikasiRepository implements NotifikasiRepositoryInterface
                 $q->where('judul', 'like', $search)
                     ->orWhere('pesan', 'like', $search)
                     ->orWhere('referensi_nomor', 'like', $search)
-                    ->orWhere('pengirim_nama', 'like', $search);
+                    ->orWhere('pengirim_nama', 'like', $search)
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', $search)
+                            ->orWhere('email', 'like', $search);
+                    });
             });
         }
 
@@ -61,40 +90,52 @@ class NotifikasiRepository implements NotifikasiRepositoryInterface
 
     public function getUnreadForUser(User $user, int $limit = 5): Collection
     {
-        return Notifikasi::where('user_id', $user->id)
-            ->whereNull('dibaca_pada')
-            ->latest('created_at')
+        $query = Notifikasi::with(['user', 'user.roles'])->whereNull('dibaca_pada');
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->latest('created_at')
             ->limit($limit)
             ->get();
     }
 
     public function countUnreadForUser(User $user): int
     {
-        return Notifikasi::where('user_id', $user->id)
-            ->whereNull('dibaca_pada')
-            ->count();
+        $query = Notifikasi::whereNull('dibaca_pada');
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->count();
     }
 
     public function countByCategoryForUser(User $user): array
     {
-        $baseQuery = Notifikasi::where('user_id', $user->id);
+        $baseQuery = $this->isAdmin($user)
+            ? Notifikasi::query()
+            : Notifikasi::where('user_id', $user->id);
 
-        $counts = [
+        return [
             'semua'              => (clone $baseQuery)->count(),
             'tagihan_pembayaran' => (clone $baseQuery)->where('kategori', KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value)->count(),
             'info_kamar'         => (clone $baseQuery)->where('kategori', KategoriNotifikasi::INFO_KAMAR->value)->count(),
             'laporan_keluhan'    => (clone $baseQuery)->where('kategori', KategoriNotifikasi::LAPORAN_KELUHAN->value)->count(),
             'promo_komunitas'    => (clone $baseQuery)->where('kategori', KategoriNotifikasi::PROMO_KOMUNITAS->value)->count(),
         ];
-
-        return $counts;
     }
 
     public function findById(string $id, User $user): ?Notifikasi
     {
-        return Notifikasi::where('user_id', $user->id)
-            ->where('id', $id)
-            ->first();
+        $query = Notifikasi::with(['user', 'user.roles'])->where('id', $id);
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->first();
     }
 
     public function markAsRead(string $id, User $user): bool
@@ -113,9 +154,13 @@ class NotifikasiRepository implements NotifikasiRepositoryInterface
 
     public function markAllAsRead(User $user): int
     {
-        return Notifikasi::where('user_id', $user->id)
-            ->whereNull('dibaca_pada')
-            ->update(['dibaca_pada' => now()]);
+        $query = Notifikasi::whereNull('dibaca_pada');
+
+        if (!$this->isAdmin($user)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->update(['dibaca_pada' => now()]);
     }
 
     public function delete(string $id, User $user): bool
