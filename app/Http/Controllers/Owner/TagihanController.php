@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tagihan\StoreTagihanRequest;
 use App\Http\Resources\TagihanSewaResource;
 use App\Services\Contracts\TagihanSewaServiceInterface;
+use App\Services\Contracts\WhatsAppNotificationServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -54,6 +55,36 @@ class TagihanController extends Controller
         return response()->json([
             'message' => 'Detail data tagihan sewa.',
             'data'    => new TagihanSewaResource($tagihan),
+        ], 200);
+    }
+
+    public function kirimWhatsApp(Request $request, string $id, WhatsAppNotificationServiceInterface $waService): JsonResponse
+    {
+        $tagihan = $this->tagihanService->getDetailTagihan($id, $request->user());
+
+        $result = $waService->sendTagihanBaruNotification($tagihan);
+
+        if (!$result['success']) {
+            return response()->json([
+                'message' => $result['message'],
+            ], 422);
+        }
+
+        $tagihan->refresh();
+        $isFollowUp = ($tagihan->wa_terkirim_count > 1);
+        $statusMsg = $isFollowUp
+            ? "Pemberitahuan pengingat ulang (ke-{$tagihan->wa_terkirim_count}) berhasil disiapkan untuk nomor WhatsApp {$result['target_phone']}."
+            : "Pemberitahuan tagihan berhasil disiapkan dan dikirim ke nomor WhatsApp {$result['target_phone']}.";
+
+        return response()->json([
+            'message' => $statusMsg,
+            'data'    => [
+                'target_phone'      => $result['target_phone'],
+                'deep_link'         => $result['deep_link'],
+                'is_sent_via_api'   => $result['is_sent_via_api'],
+                'wa_terkirim_count' => $tagihan->wa_terkirim_count,
+                'wa_terkirim_pada'  => $tagihan->wa_terkirim_pada?->toISOString(),
+            ],
         ], 200);
     }
 }

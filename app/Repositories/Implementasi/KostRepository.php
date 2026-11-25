@@ -158,6 +158,16 @@
         }
 
 
+        public function viewDetailKost($id) {
+
+            $data_kost = Kost::where('kost_id',$id)->first();
+
+            return $data_kost;
+
+
+        }
+
+
     }
 
 

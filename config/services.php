@@ -42,4 +42,11 @@ return [
         'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
     ],
 
+    'whatsapp' => [
+        'provider'     => env('WHATSAPP_PROVIDER', 'fonnte'),
+        'api_token'    => env('WHATSAPP_API_TOKEN', ''),
+        'api_url'      => env('WHATSAPP_API_URL', 'https://api.fonnte.com/send'),
+        'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+    ],
+
 ];

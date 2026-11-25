@@ -38,6 +38,18 @@
 
     }
 
+
+
+    public function hapus_kategori($id) {
+
+
+        return $this->kategoriRepository->delete($id);
+
+    }
+
+
+
+
     }
 
 

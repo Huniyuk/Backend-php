@@ -47,6 +47,22 @@ class TagihanSewaResource extends JsonResource
             'tanggal_bayar'      => $this->tanggal_bayar?->toISOString(),
             'auto_debit'         => (bool) $this->auto_debit,
             'catatan'            => $this->catatan,
+            'whatsapp_link'      => app(\App\Services\Contracts\WhatsAppNotificationServiceInterface::class)->generateDeepLinkTagihan($this->resource),
+            'wa_tracking'        => [
+                'is_terkirim'       => !is_null($this->wa_terkirim_pada),
+                'terkirim_hari_ini' => (bool) $this->wa_terkirim_hari_ini,
+                'terakhir_dikirim'  => $this->wa_terkirim_pada?->toISOString(),
+                'total_pengingat'   => (int) ($this->wa_terkirim_count ?? 0),
+                'status_terakhir'   => $this->wa_terakhir_status,
+                'label'             => $this->wa_terkirim_pada
+                    ? ($this->wa_terkirim_hari_ini
+                        ? 'Terkirim hari ini (' . $this->wa_terkirim_pada->format('H:i') . ' WIB)'
+                        : 'Terkirim ' . $this->wa_terkirim_pada->format('d/m/Y H:i') . ' WIB')
+                    : 'Belum pernah dikirim',
+                'action_label'      => $this->wa_terkirim_pada
+                    ? 'Kirim Pengingat Ulang (Follow-up)'
+                    : 'Kirim Tagihan via WA',
+            ],
             'transaksi_terakhir' => new TransaksiPembayaranResource($this->whenLoaded('transaksiTerbaru')),
             'created_at'         => $this->created_at?->toISOString(),
             'updated_at'         => $this->updated_at?->toISOString(),
