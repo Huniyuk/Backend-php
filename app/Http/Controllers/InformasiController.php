@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Helpers\ResponseHandler;
 use Illuminate\Http\Request;
 
+use App\Http\Resources\InformasiKostResource;
+
 use App\Http\Requests\InformasiRequest;
 use App\Services\Implementasi\InformasiService;
 use Throwable;
@@ -145,8 +147,7 @@ class InformasiController extends Controller
             return ResponseHandler::success(
                 
                 "berhasil menampilkan data informasi",
-                $data_kost
-
+                InformasiKostResource::collection($data_kost)
             );
 
 
@@ -155,7 +156,8 @@ class InformasiController extends Controller
 
             return ResponseHandler::error(
 
-                "gagal menampilkan data informasi"
+
+                $e->getMessage()
 
 
             );
@@ -164,5 +166,8 @@ class InformasiController extends Controller
 
 
     }
+    
+
+
     //
 }

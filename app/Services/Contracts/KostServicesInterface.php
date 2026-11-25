@@ -16,6 +16,8 @@
 
         public function lihat_detailkost($id);
 
+        public function status_verifikasi($id, $status);
+
     }
 
 

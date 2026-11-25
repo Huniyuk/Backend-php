@@ -3,9 +3,11 @@
     namespace App\Services\Implementasi;
 
 
+    use App\Helpers\ResponseHandler;
     use App\Repositories\Contracts\KostRepositoryInterface;
     use App\Services\Contracts\KostServicesInterface;
     use App\Repositories\Contracts\KategoriRepositoryInterface;
+    use App\Helpers;
 
     class KostServices implements KostServicesInterface {
 
@@ -28,8 +30,24 @@
         }
 
         public function lihat_semua() {
+            
+            $data_kost = $this->kostRepository->view_all();
 
-            return $this->kostRepository->view_all();
+            $kost_verifikasi = $data_kost->where(
+
+                'status_verifikasi',
+                'terverifikasi'
+
+            )->values();
+
+            if ($kost_verifikasi->isEmpty()) {
+
+                return null;
+            }
+
+
+            return $kost_verifikasi;
+
 
         }
 
@@ -63,7 +81,25 @@
 
         public function lihat_detailkost($id) {
 
-            return $this->kostRepository->viewDetailKost($id);
+            $data_kost = $this->kostRepository->viewDetailKost($id);
+
+            if ($data_kost->status_verifikasi != 'terverifikasi') {
+
+                return ResponseHandler::error(
+                    'maaf data kost masih belum ada'
+                );
+
+            }
+
+
+            return $data_kost;
+
+        }
+
+        public function status_verifikasi($id, $status) {
+
+
+            return $this->kostRepository->verifikasi($id,$status);
 
         }
 

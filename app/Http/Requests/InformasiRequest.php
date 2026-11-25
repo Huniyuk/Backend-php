@@ -24,7 +24,8 @@ class InformasiRequest extends FormRequest
     {
         return [
 
-            'informasi' => 'required|string'
+            'informasi' => 'required|string',
+            'nama_kost' => 'required|string'
             //
         ];
     }
@@ -36,7 +37,10 @@ class InformasiRequest extends FormRequest
         return [
 
             'informasi.required' => "informasi harus diisi",
-            'informasi.string' => 'informasi harus berupa huruf'
+            'informasi.string' => 'informasi harus berupa huruf',
+
+            'nama_kost.required' => 'nama kost harus diisi',
+            'nama_kost.string' => 'nama kost harus berupa huruf'
 
         ];
 

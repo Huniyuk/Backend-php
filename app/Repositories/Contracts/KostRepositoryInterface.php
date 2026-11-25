@@ -14,6 +14,8 @@
         public function delete_kost($id);
 
         public function filter(array $data);
+
+        public function verifikasi($id, $status);
     
     }
 

@@ -167,6 +167,27 @@
 
         }
 
+        public function verifikasi($id, $status) {
+
+            $data_kost = Kost::where('kost_id',$id)->first();
+            
+            if (!$data_kost) {
+                    return null;
+            }
+
+            $update_kost = [
+
+                'status_verifikasi' => $status
+
+            ];
+
+            $data_kost->update($update_kost);
+
+            return $data_kost;
+
+
+        }
+
 
     }
 

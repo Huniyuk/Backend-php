@@ -8,6 +8,8 @@ use App\Services\Implementasi\KostServices;
 use App\Http\Resources\KostResource;
 use App\Http\Requests\KostRequest;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Client\Request;
+use App\Http\Requests\VerifikasiRequest;
 use Throwable;
 
 class KostController extends Controller
@@ -51,6 +53,16 @@ class KostController extends Controller
     try {
 
         $data_semua_kost = $this->kostservices->lihat_semua();
+
+        if (!$data_semua_kost) {
+
+            return ResponseHandler::error(
+
+                'maaf data kost masih belum tersedia'
+
+            );
+
+        }
 
         return ResponseHandler::success(
 
@@ -215,6 +227,36 @@ class KostController extends Controller
             );
 
         }
+
+    }
+
+
+    public function updateStatus($id, VerifikasiRequest $request) {
+
+        try {
+
+            $data_kost = $this->kostservices->status_verifikasi($id, $request->validated()['status']);
+
+            return ResponseHandler::success(
+
+                "data kost sudah diverifikasi",
+                $data_kost
+            
+            );
+
+
+        }catch (Throwable $e) {
+
+
+            return ResponseHandler::error(
+
+                'gagal menverifikasi data kost'
+
+
+            );
+
+        }
+
 
     }
 

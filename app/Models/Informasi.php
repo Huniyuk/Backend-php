@@ -23,5 +23,19 @@ class Informasi extends Model
         'informasi'
 
     ];
+
+
+    public function kost() {
+
+        return $this->belongsToMany(
+
+            Kost::class,
+            'informasi_kost',
+            'informasi_id',
+            'kost_id'
+
+        );
+
+    }
     //
 }

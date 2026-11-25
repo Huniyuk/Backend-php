@@ -58,6 +58,9 @@ Route::middleware(['auth:sanctum', 'role:admin'])
     ->prefix('admin')
     ->group(function () {
 
+
+        Route::patch('/verification-kost/{id}', [KostController::class, 'updateStatus']);
+
         Route::get('/view-all', [KostController::class, 'viewAll']);
         Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
         Route::patch('/update-kost', [KostController::class, 'update']);
@@ -110,6 +113,8 @@ Route::middleware(['auth:sanctum', 'role:owner_kos'])
         Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
         Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
         Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
+
+
 
         Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
 
