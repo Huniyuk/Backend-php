@@ -64,10 +64,11 @@ class TagihanPembayaranTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/tagihan/aktif');
+            ->getJson('/api/tenant/invoices/active');
 
         $response->assertStatus(200)
             ->assertJson([
+                'success' => true,
                 'message' => 'Tagihan sewa aktif berhasil dimuat.',
                 'data'    => [
                     'id'            => $tagihan->id,
@@ -93,10 +94,11 @@ class TagihanPembayaranTest extends TestCase
     public function test_penghuni_receives_null_when_no_active_bill(): void
     {
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/tagihan/aktif');
+            ->getJson('/api/tenant/invoices/active');
 
         $response->assertStatus(200)
             ->assertJson([
+                'success' => true,
                 'message' => 'Tidak ada tagihan sewa aktif yang perlu dibayar.',
                 'data'    => null,
             ]);
@@ -116,23 +118,26 @@ class TagihanPembayaranTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson("/api/penghuni/tagihan/{$tagihan->id}/checkout", [
+            ->postJson("/api/tenant/invoices/{$tagihan->id}/checkout", [
                 'metode_pembayaran' => MetodePembayaran::BCA_VA->value,
             ]);
 
         $response->assertStatus(201)
             ->assertJson([
-                'message'   => 'Instruksi pembayaran berhasil dibuat.',
-                'transaksi' => [
-                    'metode_pembayaran' => MetodePembayaran::BCA_VA->value,
-                    'bank'              => 'bca',
-                    'nominal'           => 1800000,
-                    'status_transaksi'  => StatusTransaksi::PENDING->value,
+                'success' => true,
+                'message' => 'Instruksi pembayaran berhasil dibuat.',
+                'data'    => [
+                    'transaksi' => [
+                        'metode_pembayaran' => MetodePembayaran::BCA_VA->value,
+                        'bank'              => 'bca',
+                        'nominal'           => 1800000,
+                        'status_transaksi'  => StatusTransaksi::PENDING->value,
+                    ],
                 ],
             ]);
 
-        $this->assertNotEmpty($response->json('transaksi.nomor_va'));
-        $this->assertStringStartsWith('8277', $response->json('transaksi.nomor_va'));
+        $this->assertNotEmpty($response->json('data.transaksi.nomor_va'));
+        $this->assertStringStartsWith('8277', $response->json('data.transaksi.nomor_va'));
 
         $this->assertDatabaseHas('transaksi_pembayaran', [
             'tagihan_id'        => $tagihan->id,
@@ -160,19 +165,22 @@ class TagihanPembayaranTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson("/api/penghuni/tagihan/{$tagihan->id}/checkout", [
+            ->postJson("/api/tenant/invoices/{$tagihan->id}/checkout", [
                 'metode_pembayaran' => MetodePembayaran::QRIS->value,
             ]);
 
         $response->assertStatus(201)
             ->assertJson([
-                'transaksi' => [
-                    'metode_pembayaran' => MetodePembayaran::QRIS->value,
-                    'tipe_pembayaran'   => 'qris',
+                'success' => true,
+                'data'    => [
+                    'transaksi' => [
+                        'metode_pembayaran' => MetodePembayaran::QRIS->value,
+                        'tipe_pembayaran'   => 'qris',
+                    ],
                 ],
             ]);
 
-        $this->assertNotEmpty($response->json('transaksi.qr_code_url'));
+        $this->assertNotEmpty($response->json('data.transaksi.qr_code_url'));
     }
 
     public function test_penghuni_cannot_checkout_already_paid_bill(): void
@@ -188,12 +196,12 @@ class TagihanPembayaranTest extends TestCase
             'status'               => StatusTagihan::LUNAS->value,
         ]);
 
-        $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson("/api/penghuni/tagihan/{$tagihan->id}/checkout", [
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->postJson("/api/tenant/invoices/{$tagihan->id}/checkout", [
                 'metode_pembayaran' => MetodePembayaran::BCA_VA->value,
-            ]);
-
-        $response->assertStatus(422);
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
     }
 
     public function test_penghuni_cannot_checkout_other_tenant_bill(): void
@@ -212,12 +220,12 @@ class TagihanPembayaranTest extends TestCase
             'status'               => StatusTagihan::MENUNGGU_PEMBAYARAN->value,
         ]);
 
-        $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson("/api/penghuni/tagihan/{$tagihan->id}/checkout", [
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->postJson("/api/tenant/invoices/{$tagihan->id}/checkout", [
                 'metode_pembayaran' => MetodePembayaran::BCA_VA->value,
-            ]);
-
-        $response->assertStatus(403);
+            ])
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
     }
 
     public function test_penghuni_can_toggle_auto_debit(): void
@@ -234,13 +242,14 @@ class TagihanPembayaranTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->patchJson("/api/penghuni/tagihan/{$tagihan->id}/auto-debit", [
+            ->patchJson("/api/tenant/invoices/{$tagihan->id}/auto-debit", [
                 'auto_debit' => true,
             ]);
 
         $response->assertStatus(200)
             ->assertJson([
-                'data' => [
+                'success' => true,
+                'data'    => [
                     'auto_debit' => true,
                 ],
             ]);
@@ -253,7 +262,6 @@ class TagihanPembayaranTest extends TestCase
 
     public function test_penghuni_can_get_riwayat_pembayaran_with_statistics_and_invoice_format(): void
     {
-        // 3 tagihan lunas
         for ($i = 1; $i <= 3; $i++) {
             $tagihan = TagihanSewa::create([
                 'user_id'              => $this->penghuni->id,
@@ -280,10 +288,11 @@ class TagihanPembayaranTest extends TestCase
         }
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/tagihan/riwayat');
+            ->getJson('/api/tenant/invoices/history');
 
         $response->assertStatus(200)
             ->assertJson([
+                'success'   => true,
                 'message'   => 'Daftar riwayat transaksi & kuitansi berhasil dimuat.',
                 'statistik' => [
                     'total_akumulasi'   => 5550000,
@@ -298,7 +307,7 @@ class TagihanPembayaranTest extends TestCase
 
     public function test_penghuni_can_filter_riwayat_by_year_and_search_by_invoice(): void
     {
-        $t1 = TagihanSewa::create([
+        TagihanSewa::create([
             'user_id'              => $this->penghuni->id,
             'kost_id'              => $this->kost->kost_id,
             'kamar_nomor'          => 'Kamar 204',
@@ -311,7 +320,7 @@ class TagihanPembayaranTest extends TestCase
             'tanggal_bayar'        => '2023-04-25 10:00:00',
         ]);
 
-        $t2 = TagihanSewa::create([
+        TagihanSewa::create([
             'user_id'              => $this->penghuni->id,
             'kost_id'              => $this->kost->kost_id,
             'kamar_nomor'          => 'Kamar 204',
@@ -324,17 +333,15 @@ class TagihanPembayaranTest extends TestCase
             'tanggal_bayar'        => '2024-04-25 10:00:00',
         ]);
 
-        // Filter tahun 2024
         $yearResponse = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/tagihan/riwayat?tahun=2024');
+            ->getJson('/api/tenant/invoices/history?tahun=2024');
 
         $yearResponse->assertStatus(200);
         $this->assertCount(1, $yearResponse->json('data'));
         $this->assertEquals('#INV/KP-202404/0014', $yearResponse->json('data.0.nomor_invoice'));
 
-        // Search invoice
         $searchResponse = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/tagihan/riwayat?search=202304');
+            ->getJson('/api/tenant/invoices/history?search=202304');
 
         $searchResponse->assertStatus(200);
         $this->assertCount(1, $searchResponse->json('data'));
@@ -377,7 +384,7 @@ class TagihanPembayaranTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJson([
-                'status'  => 'ok',
+                'success' => true,
                 'message' => 'Pembayaran berhasil dikonfirmasi dan status diubah menjadi LUNAS.',
             ]);
 
@@ -413,10 +420,11 @@ class TagihanPembayaranTest extends TestCase
         ];
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/owner/tagihan', $payload);
+            ->postJson('/api/owner/invoices', $payload);
 
         $response->assertStatus(201)
             ->assertJson([
+                'success' => true,
                 'message' => 'Tagihan sewa kamar baru berhasil diterbitkan.',
                 'data'    => [
                     'kamar_nomor'   => 'Kamar Deluxe 204',
@@ -456,9 +464,9 @@ class TagihanPembayaranTest extends TestCase
             'biaya_sewa'           => 1000000,
         ];
 
-        $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/owner/tagihan', $payload);
-
-        $response->assertStatus(403);
+        $this->actingAs($this->owner, 'sanctum')
+            ->postJson('/api/owner/invoices', $payload)
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
     }
 }

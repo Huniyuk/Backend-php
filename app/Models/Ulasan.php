@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
-
-
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Ulasan extends Model
 {
@@ -13,45 +12,33 @@ class Ulasan extends Model
 
     protected $primaryKey = 'ulasan_id';
 
-    public $incrementing = false;
+    protected $keyType = 'string';
 
-    protected $KeyType = 'string';
+    public $incrementing = false;
 
     protected $table = 'ulasan';
 
-
     protected $fillable = [
-
         'kost_users_id',
         'kost_id',
         'rating',
         'komentar',
-        'rating'
-
     ];
 
-
-    public function users() {
-
-        return $this->belongsTo(
-            User::class,
-            'kost_users_id',
-            'id'
-        );
-
+    protected function casts(): array
+    {
+        return [
+            'rating' => 'integer',
+        ];
     }
 
-    public function kosts() {
-
-        return $this->belongsTo(
-
-            Kost::class,
-            'kost_id',
-            'kost_id'
-
-        );
-
+    public function users(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kost_users_id', 'id');
     }
 
-    //
+    public function kosts(): BelongsTo
+    {
+        return $this->belongsTo(Kost::class, 'kost_id', 'kost_id');
+    }
 }

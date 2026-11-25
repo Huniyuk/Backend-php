@@ -16,6 +16,7 @@ class NotifikasiResource extends JsonResource
     {
         return [
             'id'             => $this->id,
+            'user_id'        => $this->user_id,
             'kategori'       => [
                 'value' => $this->kategori,
                 'label' => match ($this->kategori) {
@@ -46,6 +47,14 @@ class NotifikasiResource extends JsonResource
             'actions'        => $this->actions ?? [],
             'data_tambahan'  => $this->data_tambahan ?? [],
             'created_at'     => $this->created_at?->toIso8601String(),
+            'target_user'    => $this->whenLoaded('user', function () {
+                return [
+                    'id'    => $this->user?->id,
+                    'name'  => $this->user?->name,
+                    'email' => $this->user?->email,
+                    'role'  => $this->user?->roles->first()?->name,
+                ];
+            }),
         ];
     }
 }
