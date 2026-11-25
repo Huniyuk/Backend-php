@@ -35,6 +35,11 @@
                 'status_kamar' => $data['status_kamar'],
                 'alamat' => $data['alamat'] ?? null,
                 'harga' => $data['harga'] ?? null,
+                'biaya_listrik_air' => $data['biaya_listrik_air'] ?? 0,
+                'biaya_kebersihan_keamanan' => $data['biaya_kebersihan_keamanan'] ?? 0,
+                'diskon_persen' => $data['diskon_persen'] ?? 0,
+                'diskon_nominal' => $data['diskon_nominal'] ?? 0,
+                'kapasitas_per_kamar' => $data['kapasitas_per_kamar'] ?? 1,
                 'deskripsi' => $data['deskripsi'] ?? null,
                 'status_verifikasi' => $data['status_verifikasi'] ?? 'pending',
                 'catatan_admin' => $data['catatan_admin'] ?? null,
@@ -66,10 +71,15 @@
 
         public function view_all() {
 
-            return Kost::all();
+            return Kost::with(['kategori', 'fasilitas'])->get();
 
         }
 
+        public function view_kost($id) {
+
+            return Kost::with(['kategori', 'fasilitas', 'user'])->findOrFail($id);
+
+        }
 
         public function update_kost(array $data) {
             $id = $data['kost_id'] ?? $data['id'] ?? null;
@@ -88,6 +98,11 @@
                 'status_kamar' => $data['status_kamar'] ?? null,
                 'alamat' => $data['alamat'] ?? null,
                 'harga' => $data['harga'] ?? null,
+                'biaya_listrik_air' => $data['biaya_listrik_air'] ?? null,
+                'biaya_kebersihan_keamanan' => $data['biaya_kebersihan_keamanan'] ?? null,
+                'diskon_persen' => $data['diskon_persen'] ?? null,
+                'diskon_nominal' => $data['diskon_nominal'] ?? null,
+                'kapasitas_per_kamar' => $data['kapasitas_per_kamar'] ?? null,
                 'deskripsi' => $data['deskripsi'] ?? null,
                 'status_verifikasi' => $data['status_verifikasi'] ?? null,
                 'catatan_admin' => $data['catatan_admin'] ?? null,
