@@ -43,11 +43,29 @@ use App\Repositories\Contracts\UlasanRepositoryInterface;
 use App\Repositories\Implementasi\UlasanRepository;
 use App\Services\Contracts\UlasanServiceInterface;
 use App\Services\Implementasi\UlasanService;
+use App\Repositories\Contracts\InformasiRepositoryInterface;
+use App\Repositories\Implementasi\InformasiRepository;
+
+use App\Services\Contracts\InformasiServiceInterface;
+use App\Services\Implementasi\InformasiService;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+
+        $this->app->bind(
+            InformasiRepositoryInterface::class,
+            InformasiRepository::class
+
+        );
+
+        $this->app->bind(
+
+            InformasiServiceInterface::class,
+            InformasiService::class
+
+        );
 
         $this->app->bind(
             KostRepositoryInterface::class,

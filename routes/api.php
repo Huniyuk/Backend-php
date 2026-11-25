@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\Admin\NotifikasiController as AdminNotifikasiController;
@@ -16,12 +17,14 @@ use App\Http\Controllers\Penghuni\NotifikasiController as PenghuniNotifikasiCont
 use App\Http\Controllers\Penghuni\TagihanController as PenghuniTagihanController;
 use App\Http\Controllers\UlasanController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\InformasiController;
 
 /*
 |--------------------------------------------------------------------------
 | 1. AUTHENTICATION
 |--------------------------------------------------------------------------
 */
+
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
@@ -44,118 +47,137 @@ Route::prefix('auth')->group(function () {
     });
 });
 
+
 /*
 |--------------------------------------------------------------------------
 | 2. ADMIN
 |--------------------------------------------------------------------------
 */
+
 Route::middleware(['auth:sanctum', 'role:admin'])
     ->prefix('admin')
     ->group(function () {
-        Route::get('/lihat_semua', [KostController::class, 'viewAll']);
-        Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
-        Route::patch('/ubah_kost', [KostController::class, 'update']);
-        Route::delete('/hapus_kost/{id}', [KostController::class, 'delete']);
 
-        Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
-        Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
+        Route::get('/view-all', [KostController::class, 'viewAll']);
+        Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
+        Route::patch('/update-kost', [KostController::class, 'update']);
+        Route::delete('/delete-kost/{id}', [KostController::class, 'delete']);
 
-        // Manajemen pengguna
+        Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
+        Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
+
+        // User Management
         Route::get('/users', [UserController::class, 'index']);
         Route::get('/users/{user}', [UserController::class, 'show']);
         Route::post('/users', [UserController::class, 'store']);
         Route::match(['put', 'post'], '/users/{user}', [UserController::class, 'update']);
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
-        Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
+        Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
 
-        // Pusat Notifikasi Admin
-        Route::prefix('notifikasi')->group(function () {
+        // Admin Notifications
+        Route::prefix('notifications')->group(function () {
             Route::get('/summary', [AdminNotifikasiController::class, 'summary']);
-            Route::post('/tandai-semua-dibaca', [AdminNotifikasiController::class, 'markAllAsRead']);
+            Route::post('/mark-all-as-read', [AdminNotifikasiController::class, 'markAllAsRead']);
             Route::get('/', [AdminNotifikasiController::class, 'index']);
             Route::get('/{id}', [AdminNotifikasiController::class, 'show']);
-            Route::patch('/{id}/baca', [AdminNotifikasiController::class, 'markAsRead']);
+            Route::patch('/{id}/mark-as-read', [AdminNotifikasiController::class, 'markAsRead']);
             Route::delete('/{id}', [AdminNotifikasiController::class, 'destroy']);
         });
     });
 
+
 /*
 |--------------------------------------------------------------------------
-| 3. OWNER KOS
+| 3. KOST OWNER
 |--------------------------------------------------------------------------
 */
+
 Route::middleware(['auth:sanctum', 'role:owner_kos'])
     ->prefix('owner')
     ->group(function () {
-        Route::post('/tambah_kost', [KostController::class, 'store']);
-        Route::post('/tambah_kategori', [KategoriController::class, 'store']);
-        Route::delete('/delete', [KategoriController::class, 'delete']);
-        Route::post('/tambah_fasilitas', [FasilitasController::class, 'store']);
 
-        Route::get('/lihat_semua', [KostController::class, 'viewAll']);
-        Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
-        Route::patch('/ubah_kost', [KostController::class, 'update']);
-        Route::delete('/hapus_kost/{id}', [KostController::class, 'delete']);
+        Route::post('/add-kost', [KostController::class, 'store']);
+        Route::post('/add-category', [KategoriController::class, 'store']);
+        Route::delete('/delete-category', [KategoriController::class, 'delete']);
+        Route::post('/add-facility', [FasilitasController::class, 'store']);
 
-        Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
-        Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
-        Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
+        Route::get('/view-all', [KostController::class, 'viewAll']);
+        Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
+        Route::patch('/update-kost', [KostController::class, 'update']);
+        Route::delete('/delete-kost/{id}', [KostController::class, 'delete']);
 
-        Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
+        Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
+        Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
+        Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
 
-        // Manajemen Laporan Kerusakan Unit Kos Milik Owner
-        Route::prefix('laporan')->group(function () {
+        Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
+
+        Route::post('/add-information', [InformasiController::class, 'store']);
+        Route::patch('/update-information/{id}', [InformasiController::class, 'update']);
+        Route::delete('/delete-information/{id}', [InformasiController::class, 'delete']);
+        Route::get('/view-information/{id}', [InformasiController::class, 'index']);
+        Route::get('/view-information-all', [InformasiController::class, 'indexAll']);
+
+
+
+        // Owner Damage Reports
+        Route::prefix('damage-reports')->group(function () {
             Route::get('/', [OwnerLaporanController::class, 'index']);
             Route::get('/{id}', [OwnerLaporanController::class, 'show']);
             Route::patch('/{id}/status', [OwnerLaporanController::class, 'updateStatus']);
         });
 
-        // Manajemen Tagihan Sewa Kamar Milik Owner
-        Route::prefix('tagihan')->group(function () {
+
+
+        // Owner Rental Invoices
+        Route::prefix('invoices')->group(function () {
             Route::get('/', [OwnerTagihanController::class, 'index']);
             Route::post('/', [OwnerTagihanController::class, 'store']);
             Route::get('/{id}', [OwnerTagihanController::class, 'show']);
-            Route::post('/{id}/kirim-wa', [OwnerTagihanController::class, 'kirimWhatsApp']);
+            Route::post('/{id}/send-whatsapp', [OwnerTagihanController::class, 'kirimWhatsApp']);
         });
 
-        // Pusat Notifikasi Owner Kos
-        Route::prefix('notifikasi')->group(function () {
+        // Owner Notifications
+        Route::prefix('notifications')->group(function () {
             Route::get('/summary', [OwnerNotifikasiController::class, 'summary']);
-            Route::post('/tandai-semua-dibaca', [OwnerNotifikasiController::class, 'markAllAsRead']);
+            Route::post('/mark-all-as-read', [OwnerNotifikasiController::class, 'markAllAsRead']);
             Route::get('/', [OwnerNotifikasiController::class, 'index']);
             Route::get('/{id}', [OwnerNotifikasiController::class, 'show']);
-            Route::patch('/{id}/baca', [OwnerNotifikasiController::class, 'markAsRead']);
+            Route::patch('/{id}/mark-as-read', [OwnerNotifikasiController::class, 'markAsRead']);
             Route::delete('/{id}', [OwnerNotifikasiController::class, 'destroy']);
-            Route::post('/pengumuman', [OwnerNotifikasiController::class, 'broadcastPengumuman']);
+            Route::post('/announcements', [OwnerNotifikasiController::class, 'broadcastPengumuman']);
         });
     });
 
+
 /*
 |--------------------------------------------------------------------------
-| 4. PENGHUNI KOS
+| 4. KOST TENANT
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth:sanctum', 'role:penghuni_kos'])
-    ->prefix('penghuni')
-    ->group(function () {
-        // Fitur Ulasan
-        Route::post('/ulasan', [UlasanController::class, 'store']);
-        Route::delete('/hapus_ulasan/{id}', [UlasanController::class, 'destroy']);
-        Route::patch('/ubah_ulasan/{id}', [UlasanController::class, 'update']);
 
-        Route::get('/lihat_semua', [KostController::class, 'viewAll']);
-        Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
+Route::middleware(['auth:sanctum', 'role:penghuni_kos'])
+    ->prefix('tenant')
+    ->group(function () {
+
+        // Reviews
+        Route::post('/reviews', [UlasanController::class, 'store']);
+        Route::delete('/delete-reviews/{id}', [UlasanController::class, 'destroy']);
+        Route::patch('/update-reviews/{id}', [UlasanController::class, 'update']);
+
+        Route::get('/view-all', [KostController::class, 'viewAll']);
+        Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
         Route::get('/search/filter', [KostController::class, 'filterKost']);
 
-        Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
-        Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
-        Route::get('/lihat_kost/kategori', [KategoriController::class, 'viewKategoriKost']);
+        Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
+        Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
+        Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
 
-        Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
+        Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
 
-        // Fitur Laporan Kerusakan Kamar Penghuni
-        Route::prefix('laporan')->group(function () {
+        // Tenant Damage Reports
+        Route::prefix('damage-reports')->group(function () {
             Route::get('/dashboard-summary', [PenghuniLaporanController::class, 'dashboardSummary']);
             Route::get('/', [PenghuniLaporanController::class, 'index']);
             Route::post('/', [PenghuniLaporanController::class, 'store']);
@@ -164,47 +186,51 @@ Route::middleware(['auth:sanctum', 'role:penghuni_kos'])
             Route::delete('/{id}', [PenghuniLaporanController::class, 'destroy']);
         });
 
-        // Fitur Tagihan Sewa & Riwayat Pembayaran Penghuni
-        Route::prefix('tagihan')->group(function () {
-            Route::get('/aktif', [PenghuniTagihanController::class, 'tagihanAktif']);
-            Route::get('/riwayat', [PenghuniTagihanController::class, 'riwayat']);
+        // Tenant Rental Invoices & Payment History
+        Route::prefix('invoices')->group(function () {
+            Route::get('/active', [PenghuniTagihanController::class, 'tagihanAktif']);
+            Route::get('/history', [PenghuniTagihanController::class, 'riwayat']);
             Route::get('/{id}', [PenghuniTagihanController::class, 'show']);
             Route::post('/{id}/checkout', [PenghuniTagihanController::class, 'checkout']);
             Route::get('/{id}/status', [PenghuniTagihanController::class, 'cekStatus']);
-            Route::get('/{id}/kuitansi', [PenghuniTagihanController::class, 'kuitansi']);
+            Route::get('/{id}/receipt', [PenghuniTagihanController::class, 'kuitansi']);
             Route::patch('/{id}/auto-debit', [PenghuniTagihanController::class, 'toggleAutoDebit']);
         });
 
-        // Fitur Pusat Notifikasi Penghuni
-        Route::prefix('notifikasi')->group(function () {
+        // Tenant Notifications
+        Route::prefix('notifications')->group(function () {
             Route::get('/summary', [PenghuniNotifikasiController::class, 'summary']);
-            Route::get('/pengaturan', [PenghuniNotifikasiController::class, 'getPengaturan']);
-            Route::put('/pengaturan', [PenghuniNotifikasiController::class, 'updatePengaturan']);
-            Route::post('/tandai-semua-dibaca', [PenghuniNotifikasiController::class, 'markAllAsRead']);
+            Route::get('/settings', [PenghuniNotifikasiController::class, 'getPengaturan']);
+            Route::put('/settings', [PenghuniNotifikasiController::class, 'updatePengaturan']);
+            Route::post('/mark-all-as-read', [PenghuniNotifikasiController::class, 'markAllAsRead']);
             Route::get('/', [PenghuniNotifikasiController::class, 'index']);
             Route::get('/{id}', [PenghuniNotifikasiController::class, 'show']);
-            Route::patch('/{id}/baca', [PenghuniNotifikasiController::class, 'markAsRead']);
+            Route::patch('/{id}/mark-as-read', [PenghuniNotifikasiController::class, 'markAsRead']);
             Route::delete('/{id}', [PenghuniNotifikasiController::class, 'destroy']);
         });
     });
 
+
 /*
 |--------------------------------------------------------------------------
-| 5. WEBHOOK PAYMENT GATEWAY (MIDTRANS)
+| 5. PAYMENT GATEWAY WEBHOOK (MIDTRANS)
 |--------------------------------------------------------------------------
 */
+
 Route::post('/payment/midtrans/webhook', [MidtransWebhookController::class, 'handle']);
+
 
 /*
 |--------------------------------------------------------------------------
 | 6. PUBLIC ROUTES
 |--------------------------------------------------------------------------
 */
-Route::get('/lihat_semua', [KostController::class, 'viewAll']);
-Route::get('/lihat_kost/{id}', [KostController::class, 'viewKost']);
+
+Route::get('/view-all', [KostController::class, 'viewAll']);
+Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
 Route::get('/search/filter', [KostController::class, 'filterKost']);
-Route::get('/lihat_semua_detail', [KostController::class, 'viewDetailAll']);
-Route::get('/viewDetailKost/{id}', [KostController::class, 'viewDetailKost']);
-Route::get('/lihat_detail_kost/{id}', [KostController::class, 'viewDetail']);
-Route::get('/lihat_kategori_kost', [KategoriController::class, 'viewKategoriKost']);
-Route::get('/lihat_semua_ulasan', [UlasanController::class, 'viewAll']);
+Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
+Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
+Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
+Route::get('/view-kost-categories', [KategoriController::class, 'viewKategoriKost']);
+Route::get('/view-all-reviews', [UlasanController::class, 'viewAll']);
