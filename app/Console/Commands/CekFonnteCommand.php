@@ -12,12 +12,13 @@ class CekFonnteCommand extends Command
 
     public function handle(): int
     {
-        $token = env('WHATSAPP_API_TOKEN');
-        $this->info("Memeriksa status device di Fonnte dengan token: {$token}...");
+        $token = (string) config('services.whatsapp.api_token', '');
+        $this->info('Memeriksa status device di Fonnte...');
 
-        $response = Http::withHeaders(['Authorization' => $token])->post('https://api.fonnte.com/device');
+        $response = Http::withHeaders(['Authorization' => $token])
+            ->post('https://api.fonnte.com/device');
 
-        $this->info("Respon Server Fonnte: " . $response->body());
+        $this->info('Respon Server Fonnte: ' . $response->body());
 
         return Command::SUCCESS;
     }

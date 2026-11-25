@@ -1,24 +1,18 @@
 <?php
 
+namespace App\Services\Contracts;
 
-    namespace App\Services\Contracts;
+use App\Models\Ulasan;
+use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
-    Interface UlasanServiceInterface {
+interface UlasanServiceInterface
+{
+    public function tambahUlasan(User $user, array $data): Ulasan;
 
-        public function tambah_ulasan(array $data, $user_id);
+    public function lihatSemuaUlasan(int $perPage = 10): LengthAwarePaginator;
 
-        public function lihat_semua_ulasan();
+    public function updateUlasan(User $user, string $id, array $data): Ulasan;
 
-        public function hapus($id,$user_id);
-
-        public function update($id,$user_id,array $data);
-
-    }
-
-
-
-
-
-
-
-?>
+    public function hapusUlasan(User $user, string $id): bool;
+}
