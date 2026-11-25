@@ -67,7 +67,8 @@ $registerApiRoutes = static function (): void {
 
             Route::prefix('notifications')->group(function () {
                 Route::get('/summary', [NotifikasiController::class, 'summary']);
-                Route::post('/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
+                Route::match(['post', 'patch'], '/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
+                Route::match(['post', 'patch'], '/mark-all-read', [NotifikasiController::class, 'markAllAsRead']);
                 Route::get('/', [NotifikasiController::class, 'index']);
                 Route::get('/{id}', [NotifikasiController::class, 'show']);
                 Route::patch('/{id}/mark-as-read', [NotifikasiController::class, 'markAsRead']);
@@ -119,7 +120,8 @@ $registerApiRoutes = static function (): void {
 
             Route::prefix('notifications')->group(function () {
                 Route::get('/summary', [NotifikasiController::class, 'summary']);
-                Route::post('/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
+                Route::match(['post', 'patch'], '/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
+                Route::match(['post', 'patch'], '/mark-all-read', [NotifikasiController::class, 'markAllAsRead']);
                 Route::post('/announcements', [NotifikasiController::class, 'broadcastPengumuman']);
                 Route::get('/', [NotifikasiController::class, 'index']);
                 Route::get('/{id}', [NotifikasiController::class, 'show']);
@@ -171,7 +173,8 @@ $registerApiRoutes = static function (): void {
                 Route::get('/summary', [NotifikasiController::class, 'summary']);
                 Route::get('/settings', [NotifikasiController::class, 'getPengaturan']);
                 Route::put('/settings', [NotifikasiController::class, 'updatePengaturan']);
-                Route::post('/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
+                Route::match(['post', 'patch'], '/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
+                Route::match(['post', 'patch'], '/mark-all-read', [NotifikasiController::class, 'markAllAsRead']);
                 Route::get('/', [NotifikasiController::class, 'index']);
                 Route::get('/{id}', [NotifikasiController::class, 'show']);
                 Route::patch('/{id}/mark-as-read', [NotifikasiController::class, 'markAsRead']);

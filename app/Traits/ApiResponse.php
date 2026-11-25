@@ -52,13 +52,24 @@ trait ApiResponse
             $payload[$key] = $value;
         }
 
-        $payload['data'] = $data;
-        $payload['meta'] = [
+        $paginationMeta = [
             'current_page' => $paginator->currentPage(),
-            'last_page'     => $paginator->lastPage(),
+            'last_page'    => $paginator->lastPage(),
             'per_page'     => $paginator->perPage(),
             'total'        => $paginator->total(),
             'has_more'     => $paginator->hasMorePages(),
+            'from'         => $paginator->firstItem(),
+            'to'           => $paginator->lastItem(),
+        ];
+
+        $payload['data'] = $data;
+        $payload['meta'] = $paginationMeta;
+        $payload['pagination'] = $paginationMeta;
+        $payload['links'] = [
+            'first' => $paginator->url(1),
+            'last'  => $paginator->url($paginator->lastPage()),
+            'prev'  => $paginator->previousPageUrl(),
+            'next'  => $paginator->nextPageUrl(),
         ];
 
         return response()->json($payload, $code);
