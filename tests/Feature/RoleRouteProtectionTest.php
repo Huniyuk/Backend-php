@@ -23,7 +23,9 @@ class RoleRouteProtectionTest extends TestCase
 
     public function test_guest_cannot_access_owner_routes(): void
     {
-        $this->postJson('/api/owner/tambah_kost')->assertStatus(401);
+        $this->postJson('/api/owner/add-kost')
+            ->assertStatus(401)
+            ->assertJson(['success' => false]);
     }
 
     public function test_owner_can_access_owner_routes(): void
@@ -31,13 +33,14 @@ class RoleRouteProtectionTest extends TestCase
         $owner = User::factory()->create();
         $owner->assignRole(RoleName::OWNER_KOS);
 
-        $response = $this->actingAs($owner, 'sanctum')->postJson('/api/owner/tambah_kost', [
+        $response = $this->actingAs($owner, 'sanctum')->postJson('/api/owner/add-kost', [
             'nama_kost'    => 'Kost Mawar',
             'jumlah_kamar' => 10,
             'status_kamar' => 'tersedia',
         ]);
 
-        $response->assertStatus(200);
+        $response->assertStatus(201)
+            ->assertJson(['success' => true]);
     }
 
     public function test_tenant_cannot_access_owner_routes(): void
@@ -46,11 +49,12 @@ class RoleRouteProtectionTest extends TestCase
         $tenant->assignRole(RoleName::PENGHUNI_KOS);
 
         $this->actingAs($tenant, 'sanctum')
-            ->postJson('/api/owner/tambah_kost', [
+            ->postJson('/api/owner/add-kost', [
                 'nama_kost'    => 'Kost Ilegal',
                 'jumlah_kamar' => 5,
                 'status_kamar' => 'tersedia',
             ])
-            ->assertStatus(403);
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
     }
 }

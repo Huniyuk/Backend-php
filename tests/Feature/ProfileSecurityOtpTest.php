@@ -114,8 +114,11 @@ class ProfileSecurityOtpTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJson([
-                'message'            => 'Kode OTP valid. Izin ubah password diberikan.',
-                'expires_in_minutes' => 15,
+                'success' => true,
+                'message' => 'Kode OTP valid. Izin ubah password diberikan.',
+                'data'    => [
+                    'expires_in_minutes' => 15,
+                ],
             ]);
 
         $user->refresh();

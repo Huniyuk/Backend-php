@@ -73,10 +73,11 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->getJson('/api/penghuni/notifikasi');
+            ->getJson('/api/tenant/notifications');
 
         $response->assertStatus(200)
             ->assertJsonStructure([
+                'success',
                 'message',
                 'unread_total',
                 'counts_by_category' => [
@@ -121,7 +122,7 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->getJson('/api/penghuni/notifikasi?kategori=' . KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value);
+            ->getJson('/api/tenant/notifications?kategori=' . KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value);
 
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('data'));
@@ -151,7 +152,7 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->getJson('/api/penghuni/notifikasi?status=belum_dibaca');
+            ->getJson('/api/tenant/notifications?status=belum_dibaca');
 
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('data'));
@@ -180,7 +181,7 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->getJson('/api/penghuni/notifikasi?search=TKT-402');
+            ->getJson('/api/tenant/notifications?search=TKT-402');
 
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('data'));
@@ -199,11 +200,13 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->getJson('/api/penghuni/notifikasi/summary');
+            ->getJson('/api/tenant/notifications/summary');
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.unread_total', 1)
             ->assertJsonStructure([
+                'success',
                 'message',
                 'data' => [
                     'unread_total',
@@ -228,9 +231,10 @@ class NotifikasiTest extends TestCase
         $this->assertNull($notif->dibaca_pada);
 
         $response = $this->actingAs($this->penghuni)
-            ->getJson('/api/penghuni/notifikasi/' . $notif->id);
+            ->getJson('/api/tenant/notifications/' . $notif->id);
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.is_read', true);
 
         $this->assertNotNull($notif->fresh()->dibaca_pada);
@@ -249,9 +253,10 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->patchJson("/api/penghuni/notifikasi/{$notif->id}/baca");
+            ->patchJson("/api/tenant/notifications/{$notif->id}/mark-as-read");
 
-        $response->assertStatus(200);
+        $response->assertStatus(200)
+            ->assertJson(['success' => true]);
         $this->assertNotNull($notif->fresh()->dibaca_pada);
     }
 
@@ -278,9 +283,10 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->postJson('/api/penghuni/notifikasi/tandai-semua-dibaca');
+            ->postJson('/api/tenant/notifications/mark-all-as-read');
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('total_dibaca', 2);
 
         $this->assertEquals(0, Notifikasi::where('user_id', $this->penghuni->id)->unread()->count());
@@ -298,9 +304,10 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->deleteJson("/api/penghuni/notifikasi/{$notif->id}");
+            ->deleteJson("/api/tenant/notifications/{$notif->id}");
 
-        $response->assertStatus(200);
+        $response->assertStatus(200)
+            ->assertJson(['success' => true]);
         $this->assertDatabaseMissing('notifikasi', ['id' => $notif->id]);
     }
 
@@ -316,34 +323,36 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni)
-            ->getJson("/api/penghuni/notifikasi/{$notifOther->id}");
+            ->getJson("/api/tenant/notifications/{$notifOther->id}");
 
-        $response->assertStatus(404);
+        $response->assertStatus(404)
+            ->assertJson(['success' => false]);
     }
 
     public function test_penghuni_dapat_mengambil_dan_mengubah_pengaturan_notifikasi(): void
     {
         $getRes = $this->actingAs($this->penghuni)
-            ->getJson('/api/penghuni/notifikasi/pengaturan');
+            ->getJson('/api/tenant/notifications/settings');
 
         $getRes->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.notif_tagihan', true)
             ->assertJsonPath('data.notif_promo', true);
 
         $updateRes = $this->actingAs($this->penghuni)
-            ->putJson('/api/penghuni/notifikasi/pengaturan', [
+            ->putJson('/api/tenant/notifications/settings', [
                 'notif_promo'    => false,
                 'whatsapp_notif' => true,
             ]);
 
         $updateRes->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.notif_promo', false)
             ->assertJsonPath('data.whatsapp_notif', true);
     }
 
     public function test_owner_dapat_broadcast_pengumuman_ke_penghuni_kostnya(): void
     {
-        // Hubungkan penghuni dengan kost owner melalui tagihan sewa
         TagihanSewa::create([
             'nomor_tagihan'        => 'TAG-TEST-001',
             'user_id'              => $this->penghuni->id,
@@ -357,7 +366,7 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->owner)
-            ->postJson('/api/owner/notifikasi/pengumuman', [
+            ->postJson('/api/owner/notifications/announcements', [
                 'kost_id'     => $this->kost->kost_id,
                 'judul'       => 'Pemberitahuan Air Bersih',
                 'pesan'       => 'Toren air akan dikuras.',
@@ -365,6 +374,7 @@ class NotifikasiTest extends TestCase
             ]);
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('recipient_count', 1);
 
         $this->assertDatabaseHas('notifikasi', [
@@ -386,9 +396,10 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->owner)
-            ->getJson('/api/owner/notifikasi');
+            ->getJson('/api/owner/notifications');
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('unread_total', 1)
             ->assertJsonPath('data.0.judul', 'Pembayaran Sewa Diterima — Kamar 101');
     }
@@ -408,9 +419,10 @@ class NotifikasiTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)
-            ->getJson('/api/admin/notifikasi');
+            ->getJson('/api/admin/notifications');
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('unread_total', 1)
             ->assertJsonPath('data.0.judul', 'Listing Kos Baru Memerlukan Verifikasi');
     }
@@ -418,7 +430,7 @@ class NotifikasiTest extends TestCase
     public function test_owner_mendapat_notifikasi_saat_laporan_kerusakan_baru_masuk(): void
     {
         $response = $this->actingAs($this->penghuni)
-            ->postJson('/api/penghuni/laporan', [
+            ->postJson('/api/tenant/damage-reports', [
                 'kost_id'        => $this->kost->kost_id,
                 'judul'          => 'Pipa Wastafel Bocor',
                 'deskripsi'      => 'Air merembes ke lantai.',

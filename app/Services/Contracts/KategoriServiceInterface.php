@@ -1,24 +1,15 @@
 <?php
 
-    namespace App\Services\Contracts;
+namespace App\Services\Contracts;
 
+use App\Models\Kategori;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
+interface KategoriServiceInterface
+{
+    public function tambahKategori(array $data): Kategori;
 
-    interface KategoriServiceInterface {
+    public function lihatKategoriKost(?string $namaKategori, int $perPage = 10): LengthAwarePaginator;
 
-
-        public function tambah_kategori(array $data);
-
-        public function lihat_kategoriKost($data);
-
-        public function hapus_kategori($id);
-    
-    }
-
-
-
-
-
-
-
-?>
+    public function hapusKategori(string $id): bool;
+}

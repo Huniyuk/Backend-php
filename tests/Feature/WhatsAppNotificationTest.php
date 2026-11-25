@@ -98,11 +98,13 @@ class WhatsAppNotificationTest extends TestCase
     public function test_owner_can_trigger_kirim_whatsapp_endpoint(): void
     {
         $response = $this->actingAs($this->owner)
-            ->postJson("/api/owner/tagihan/{$this->tagihan->id}/kirim-wa");
+            ->postJson("/api/owner/invoices/{$this->tagihan->id}/send-whatsapp");
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonPath('data.target_phone', '6281244920204')
             ->assertJsonStructure([
+                'success',
                 'message',
                 'data' => [
                     'target_phone',
@@ -117,18 +119,22 @@ class WhatsAppNotificationTest extends TestCase
     public function test_owner_cannot_trigger_kirim_whatsapp_for_other_owner_bill(): void
     {
         $response = $this->actingAs($this->otherOwner)
-            ->postJson("/api/owner/tagihan/{$this->tagihan->id}/kirim-wa");
+            ->postJson("/api/owner/invoices/{$this->tagihan->id}/send-whatsapp");
 
-        $response->assertStatus(403);
+        $response->assertStatus(403)
+            ->assertJson(['success' => false]);
     }
 
     public function test_whatsapp_link_is_present_in_tagihan_sewa_resource(): void
     {
         $response = $this->actingAs($this->owner)
-            ->getJson("/api/owner/tagihan/{$this->tagihan->id}");
+            ->getJson("/api/owner/invoices/{$this->tagihan->id}");
 
         $response->assertStatus(200)
+            ->assertJsonPath('success', true)
             ->assertJsonStructure([
+                'success',
+                'message',
                 'data' => [
                     'id',
                     'nomor_tagihan',
@@ -161,7 +167,6 @@ class WhatsAppNotificationTest extends TestCase
     {
         $waService = app(WhatsAppNotificationServiceInterface::class);
 
-        // Simulasi sudah dikirim hari ini
         $this->tagihan->update([
             'wa_terkirim_pada'  => now()->subMinutes(30),
             'wa_terkirim_count' => 1,
@@ -169,7 +174,6 @@ class WhatsAppNotificationTest extends TestCase
 
         $result = $waService->sendDailyReminders();
 
-        // Tidak boleh dikirim lagi di hari yang sama
         $this->assertEquals(0, $result['total_dikirim']);
         $this->tagihan->refresh();
         $this->assertEquals(1, $this->tagihan->wa_terkirim_count);
@@ -179,7 +183,6 @@ class WhatsAppNotificationTest extends TestCase
     {
         $waService = app(WhatsAppNotificationServiceInterface::class);
 
-        // Simulasi sudah dikirim kemarin (H-1)
         $this->tagihan->update([
             'wa_terkirim_pada'  => now()->subDay()->setTime(9, 0),
             'wa_terkirim_count' => 1,
@@ -187,7 +190,6 @@ class WhatsAppNotificationTest extends TestCase
 
         $result = $waService->sendDailyReminders();
 
-        // Hari ini harus dikirim lagi (pengingat ke-2)
         $this->assertEquals(1, $result['total_dikirim']);
         $this->tagihan->refresh();
         $this->assertEquals(2, $this->tagihan->wa_terkirim_count);

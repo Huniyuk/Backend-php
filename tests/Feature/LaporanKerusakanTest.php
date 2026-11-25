@@ -70,10 +70,11 @@ class LaporanKerusakanTest extends TestCase
         ];
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson('/api/penghuni/laporan', $payload);
+            ->postJson('/api/tenant/damage-reports', $payload);
 
         $response->assertStatus(201)
             ->assertJson([
+                'success' => true,
                 'message' => 'Laporan kerusakan berhasil dikirim.',
                 'data'    => [
                     'kategori'       => KategoriKerusakan::AC_PENDINGIN->value,
@@ -110,10 +111,11 @@ class LaporanKerusakanTest extends TestCase
         ];
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson('/api/penghuni/laporan', $payload);
+            ->postJson('/api/tenant/damage-reports', $payload);
 
         $response->assertStatus(201)
             ->assertJson([
+                'success' => true,
                 'message' => 'Draft laporan kerusakan berhasil disimpan.',
                 'data'    => [
                     'status' => StatusLaporanKerusakan::DRAFT->value,
@@ -123,7 +125,6 @@ class LaporanKerusakanTest extends TestCase
 
     public function test_penghuni_can_get_list_laporan_with_counters_and_filters(): void
     {
-        // 1 Menunggu, 1 Dalam Proses, 1 Selesai, 1 Draft
         LaporanKerusakan::create([
             'user_id'   => $this->penghuni->id,
             'kost_id'   => $this->kost->kost_id,
@@ -160,12 +161,12 @@ class LaporanKerusakanTest extends TestCase
             'status'    => StatusLaporanKerusakan::DRAFT->value,
         ]);
 
-        // List semua (default mengecualikan draft)
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/laporan');
+            ->getJson('/api/tenant/damage-reports');
 
         $response->assertStatus(200)
             ->assertJson([
+                'success'  => true,
                 'counters' => [
                     'sedang_diproses' => 1,
                     'menunggu'        => 1,
@@ -177,17 +178,15 @@ class LaporanKerusakanTest extends TestCase
 
         $this->assertCount(3, $response->json('data'));
 
-        // Filter status dalam_proses
         $filterResponse = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/laporan?status=dalam_proses');
+            ->getJson('/api/tenant/damage-reports?status=dalam_proses');
 
         $filterResponse->assertStatus(200);
         $this->assertCount(1, $filterResponse->json('data'));
         $this->assertEquals('Kran Bocor', $filterResponse->json('data.0.judul'));
 
-        // Search query
         $searchResponse = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/laporan?search=Lampu');
+            ->getJson('/api/tenant/damage-reports?search=Lampu');
 
         $searchResponse->assertStatus(200);
         $this->assertCount(1, $searchResponse->json('data'));
@@ -206,10 +205,11 @@ class LaporanKerusakanTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson('/api/penghuni/laporan/dashboard-summary');
+            ->getJson('/api/tenant/damage-reports/dashboard-summary');
 
         $response->assertStatus(200)
             ->assertJsonStructure([
+                'success',
                 'message',
                 'counters' => [
                     'sedang_diproses',
@@ -237,10 +237,11 @@ class LaporanKerusakanTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/laporan/{$laporan->id}");
+            ->getJson("/api/tenant/damage-reports/{$laporan->id}");
 
         $response->assertStatus(200)
             ->assertJson([
+                'success' => true,
                 'message' => 'Detail data laporan kerusakan.',
                 'data'    => [
                     'id'    => $laporan->id,
@@ -261,14 +262,15 @@ class LaporanKerusakanTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson("/api/penghuni/laporan/{$draft->id}", [
+            ->postJson("/api/tenant/damage-reports/{$draft->id}", [
                 'judul'    => 'Judul Setelah Diupdate',
                 'is_draft' => false,
             ]);
 
         $response->assertStatus(200)
             ->assertJson([
-                'data' => [
+                'success' => true,
+                'data'    => [
                     'judul'  => 'Judul Setelah Diupdate',
                     'status' => StatusLaporanKerusakan::MENUNGGU->value,
                 ],
@@ -287,11 +289,12 @@ class LaporanKerusakanTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson("/api/penghuni/laporan/{$laporan->id}", [
+            ->postJson("/api/tenant/damage-reports/{$laporan->id}", [
                 'judul' => 'Mau Diubah',
             ]);
 
-        $response->assertStatus(422);
+        $response->assertStatus(422)
+            ->assertJson(['success' => false]);
     }
 
     public function test_penghuni_can_delete_draft_laporan(): void
@@ -306,10 +309,11 @@ class LaporanKerusakanTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->deleteJson("/api/penghuni/laporan/{$draft->id}");
+            ->deleteJson("/api/tenant/damage-reports/{$draft->id}");
 
         $response->assertStatus(200)
             ->assertJson([
+                'success' => true,
                 'message' => 'Draft laporan kerusakan berhasil dihapus.',
             ]);
 
@@ -328,9 +332,10 @@ class LaporanKerusakanTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->deleteJson("/api/penghuni/laporan/{$laporan->id}");
+            ->deleteJson("/api/tenant/damage-reports/{$laporan->id}");
 
-        $response->assertStatus(422);
+        $response->assertStatus(422)
+            ->assertJson(['success' => false]);
     }
 
     public function test_admin_cannot_access_laporan_routes(): void
@@ -344,20 +349,17 @@ class LaporanKerusakanTest extends TestCase
             'status'    => StatusLaporanKerusakan::MENUNGGU->value,
         ]);
 
-        // Route admin laporan should no longer exist (404)
-        $adminRouteResponse = $this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/admin/laporan');
-        $adminRouteResponse->assertStatus(404);
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/damage-reports')
+            ->assertStatus(404);
 
-        // Admin attempting to access owner endpoint is rejected (403)
-        $ownerEndpointResponse = $this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/owner/laporan');
-        $ownerEndpointResponse->assertStatus(403);
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/owner/damage-reports')
+            ->assertStatus(403);
 
-        // Admin attempting to access penghuni endpoint is rejected (403)
-        $penghuniEndpointResponse = $this->actingAs($this->admin, 'sanctum')
-            ->getJson("/api/penghuni/laporan/{$laporan->id}");
-        $penghuniEndpointResponse->assertStatus(403);
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/tenant/damage-reports/{$laporan->id}")
+            ->assertStatus(403);
     }
 
     public function test_owner_cannot_access_or_update_laporan_from_another_owner_kost(): void
@@ -374,23 +376,20 @@ class LaporanKerusakanTest extends TestCase
             'status'    => StatusLaporanKerusakan::MENUNGGU->value,
         ]);
 
-        // Other owner views index - should not see this laporan
         $indexResponse = $this->actingAs($otherOwner, 'sanctum')
-            ->getJson('/api/owner/laporan');
+            ->getJson('/api/owner/damage-reports');
         $indexResponse->assertStatus(200);
         $this->assertCount(0, $indexResponse->json('data'));
 
-        // Other owner attempts to view detail of another owner's kost report
-        $detailResponse = $this->actingAs($otherOwner, 'sanctum')
-            ->getJson("/api/owner/laporan/{$laporan->id}");
-        $detailResponse->assertStatus(403);
+        $this->actingAs($otherOwner, 'sanctum')
+            ->getJson("/api/owner/damage-reports/{$laporan->id}")
+            ->assertStatus(403);
 
-        // Other owner attempts to update status of another owner's kost report
-        $updateResponse = $this->actingAs($otherOwner, 'sanctum')
-            ->patchJson("/api/owner/laporan/{$laporan->id}/status", [
+        $this->actingAs($otherOwner, 'sanctum')
+            ->patchJson("/api/owner/damage-reports/{$laporan->id}/status", [
                 'status' => StatusLaporanKerusakan::DALAM_PROSES->value,
-            ]);
-        $updateResponse->assertStatus(403);
+            ])
+            ->assertStatus(403);
     }
 
     public function test_penghuni_cannot_access_other_penghuni_laporan(): void
@@ -407,10 +406,9 @@ class LaporanKerusakanTest extends TestCase
             'status'    => StatusLaporanKerusakan::MENUNGGU->value,
         ]);
 
-        $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->getJson("/api/penghuni/laporan/{$otherLaporan->id}");
-
-        $response->assertStatus(403);
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->getJson("/api/tenant/damage-reports/{$otherLaporan->id}")
+            ->assertStatus(403);
     }
 
     public function test_owner_can_view_laporan_for_their_kost_and_update_status(): void
@@ -425,16 +423,14 @@ class LaporanKerusakanTest extends TestCase
             'status'      => StatusLaporanKerusakan::MENUNGGU->value,
         ]);
 
-        // Owner index
         $indexResponse = $this->actingAs($this->owner, 'sanctum')
-            ->getJson('/api/owner/laporan');
+            ->getJson('/api/owner/damage-reports');
 
         $indexResponse->assertStatus(200);
         $this->assertCount(1, $indexResponse->json('data'));
 
-        // Owner update status & assign technician
         $updateResponse = $this->actingAs($this->owner, 'sanctum')
-            ->patchJson("/api/owner/laporan/{$laporan->id}/status", [
+            ->patchJson("/api/owner/damage-reports/{$laporan->id}/status", [
                 'status'             => StatusLaporanKerusakan::DALAM_PROSES->value,
                 'nama_teknisi'       => 'Pak Bambang (Listrik & AC)',
                 'catatan_penanganan' => 'Teknisi akan datang besok jam 10 pagi.',
@@ -442,7 +438,8 @@ class LaporanKerusakanTest extends TestCase
 
         $updateResponse->assertStatus(200)
             ->assertJson([
-                'data' => [
+                'success' => true,
+                'data'    => [
                     'status'  => StatusLaporanKerusakan::DALAM_PROSES->value,
                     'teknisi' => [
                         'nama_teknisi'       => 'Pak Bambang (Listrik & AC)',
@@ -450,18 +447,25 @@ class LaporanKerusakanTest extends TestCase
                     ],
                 ],
             ]);
+
+        // Pastikan listener notifikasi status dipicu tanpa error (DALAM_PROSES)
+        $this->assertDatabaseHas('notifikasi', [
+            'user_id'     => $this->penghuni->id,
+            'label_badge' => 'DALAM PENGERJAAN',
+        ]);
     }
 
     public function test_validation_errors_when_creating_laporan(): void
     {
         $response = $this->actingAs($this->penghuni, 'sanctum')
-            ->postJson('/api/penghuni/laporan', [
+            ->postJson('/api/tenant/damage-reports', [
                 'kategori'  => 'kategori_palsu',
                 'judul'     => '',
                 'deskripsi' => '',
             ]);
 
         $response->assertStatus(422)
+            ->assertJson(['success' => false])
             ->assertJsonValidationErrors(['kost_id', 'kategori', 'judul', 'deskripsi']);
     }
 }

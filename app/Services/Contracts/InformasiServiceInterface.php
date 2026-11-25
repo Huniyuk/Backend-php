@@ -1,31 +1,19 @@
 <?php
 
-    namespace App\Services\Contracts;
+namespace App\Services\Contracts;
 
-    
-    interface InformasiServiceInterface {
+use App\Models\Informasi;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
-        public function tambah_informasi(array $data);
-        public function edit_informasi($id,array $data);
+interface InformasiServiceInterface
+{
+    public function tambahInformasi(array $data): Informasi;
 
-        public function hapus_informasi($id);
+    public function editInformasi(string $id, array $data): Informasi;
 
-        public function lihat_informasi($id);
+    public function hapusInformasi(string $id): bool;
 
-        public function lihat_semua();
+    public function lihatInformasi(string $id): Informasi;
 
-
-    }
-
-
-
-
-
-
-
-
-
-
-
-
-?>
+    public function lihatSemua(int $perPage = 10): LengthAwarePaginator;
+}
