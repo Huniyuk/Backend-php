@@ -22,14 +22,23 @@ class KostRequest extends FormRequest
      */
     public function rules(): array
     {
+        $presence = ($this->isMethod('patch') || $this->isMethod('put'))
+            ? 'sometimes|required'
+            : 'required';
+
         return [
             'kost_id' => 'nullable|string',
             'id' => 'nullable|string',
-            'nama_kost' => 'required|max:100|string',
-            'jumlah_kamar' => 'required|integer',
-            'status_kamar' => 'required|string',
+            'nama_kost' => "{$presence}|max:100|string",
+            'jumlah_kamar' => "{$presence}|integer",
+            'status_kamar' => "{$presence}|string",
             'alamat' => 'nullable|string',
             'harga' => 'nullable|integer|min:0',
+            'biaya_listrik_air' => 'nullable|integer|min:0',
+            'biaya_kebersihan_keamanan' => 'nullable|integer|min:0',
+            'diskon_persen' => 'nullable|integer|min:0|max:100',
+            'diskon_nominal' => 'nullable|integer|min:0',
+            'kapasitas_per_kamar' => 'nullable|integer|min:1|max:10',
             'deskripsi' => 'nullable|string',
             'status_verifikasi' => 'nullable|string',
             'catatan_admin' => 'nullable|string',
@@ -59,6 +68,23 @@ class KostRequest extends FormRequest
 
             'harga.required' => 'harga harus diisi',
             'harga.integer' => 'harga harus berupa angka',
+
+            'biaya_listrik_air.integer' => 'biaya listrik & air harus berupa angka',
+            'biaya_listrik_air.min' => 'biaya listrik & air tidak boleh kurang dari 0',
+
+            'biaya_kebersihan_keamanan.integer' => 'biaya kebersihan & keamanan harus berupa angka',
+            'biaya_kebersihan_keamanan.min' => 'biaya kebersihan & keamanan tidak boleh kurang dari 0',
+
+            'diskon_persen.integer' => 'diskon persen harus berupa angka',
+            'diskon_persen.min' => 'diskon persen minimal 0%',
+            'diskon_persen.max' => 'diskon persen maksimal 100%',
+
+            'diskon_nominal.integer' => 'diskon nominal harus berupa angka',
+            'diskon_nominal.min' => 'diskon nominal tidak boleh kurang dari 0',
+
+            'kapasitas_per_kamar.integer' => 'kapasitas per kamar harus berupa angka',
+            'kapasitas_per_kamar.min' => 'kapasitas per kamar minimal 1 orang',
+            'kapasitas_per_kamar.max' => 'kapasitas per kamar maksimal 10 orang',
 
             'deskripsi.required' => 'deskripsi harus diisi',
             'deskripsi.string' => 'deskripsi tidak boleh angka semua',
