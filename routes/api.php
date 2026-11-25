@@ -58,6 +58,8 @@ $registerApiRoutes = static function (): void {
             Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
 
             Route::prefix('users')->group(function () {
+                Route::get('/stats', [UserController::class, 'stats']);
+                Route::get('/summary', [UserController::class, 'stats']);
                 Route::get('/', [UserController::class, 'index']);
                 Route::post('/', [UserController::class, 'store']);
                 Route::get('/{user}', [UserController::class, 'show']);

@@ -10,6 +10,8 @@ interface UserManagementServiceInterface
 {
     public function getUsers(array $filters = [], int $perPage = 10): LengthAwarePaginator;
 
+    public function getUserCounters(): array;
+
     public function getUserDetail(string $id): User;
 
     public function createUser(array $data, ?UploadedFile $avatar = null): User;

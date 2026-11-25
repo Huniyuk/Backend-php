@@ -444,4 +444,112 @@ class KostManagementTest extends TestCase
         $this->getJson('/api/owner/view-all')->assertStatus(401)->assertJson(['success' => false]);
         $this->getJson('/api/admin/view-all')->assertStatus(401)->assertJson(['success' => false]);
     }
+
+    public function test_admin_rejecting_kost_creates_revisi_pengajuan_notification_for_owner(): void
+    {
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Bintang Timur',
+            'jumlah_kamar' => 10,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $this->owner->id,
+            'status_verifikasi' => 'pending',
+        ]);
+
+        $payload = [
+            'kost_id'           => $kost->kost_id,
+            'nama_kost'         => 'Kost Bintang Timur',
+            'jumlah_kamar'      => 10,
+            'status_kamar'      => 'tersedia',
+            'status_verifikasi' => 'ditolak',
+            'catatan_admin'     => 'Foto bangunan tampak depan dan kamar tidak jelas. Silakan ajukan ulang dengan foto yang valid.',
+        ];
+
+        $response = $this->actingAs($this->admin, 'sanctum')
+            ->patchJson('/api/admin/update-kost', $payload);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'message' => 'Berhasil mengubah kost.',
+            ]);
+
+        $this->assertDatabaseHas('kosts', [
+            'kost_id'           => $kost->kost_id,
+            'status_verifikasi' => 'ditolak',
+            'catatan_admin'     => 'Foto bangunan tampak depan dan kamar tidak jelas. Silakan ajukan ulang dengan foto yang valid.',
+        ]);
+
+        // Pastikan notifikasi revisi pengajuan terkirim ke owner
+        $this->assertDatabaseHas('notifikasi', [
+            'user_id'         => $this->owner->id,
+            'kategori'        => 'properti',
+            'tipe_badge'      => 'revisi_pengajuan',
+            'label_badge'     => 'PERLU REVISI',
+            'warna_badge'     => 'warning',
+            'referensi_tipe'  => 'kost',
+            'referensi_id'    => $kost->kost_id,
+        ]);
+
+        // Owner dapat melihat notifikasi revisi di pusat notifikasi owner
+        $ownerNotifResponse = $this->actingAs($this->owner, 'sanctum')
+            ->getJson('/api/owner/notifications');
+
+        $ownerNotifResponse->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $notifData = collect($ownerNotifResponse->json('data'))
+            ->firstWhere('referensi.id', $kost->kost_id);
+
+        $this->assertNotNull($notifData);
+        $this->assertEquals('PERLU REVISI', $notifData['badge']['label']);
+        $this->assertEquals('warning', $notifData['badge']['warna']);
+        $this->assertStringContainsString('memerlukan revisi', $notifData['pesan']);
+        $this->assertStringContainsString('Foto bangunan tampak depan', $notifData['pesan']);
+        $this->assertEquals('Revisi Pengajuan', $notifData['actions'][0]['label']);
+
+        // Admin juga dapat memantau notifikasi ini di pusat notifikasi admin
+        $adminNotifResponse = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/notifications');
+
+        $adminNotifResponse->assertStatus(200);
+        $adminNotifData = collect($adminNotifResponse->json('data'))
+            ->firstWhere('referensi.id', $kost->kost_id);
+        $this->assertNotNull($adminNotifData);
+        $this->assertEquals('PERLU REVISI', $adminNotifData['badge']['label']);
+    }
+
+    public function test_admin_approving_kost_creates_disetujui_notification_for_owner(): void
+    {
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Mawar Indah',
+            'jumlah_kamar' => 8,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $this->owner->id,
+            'status_verifikasi' => 'pending',
+        ]);
+
+        $payload = [
+            'kost_id'           => $kost->kost_id,
+            'nama_kost'         => 'Kost Mawar Indah',
+            'jumlah_kamar'      => 8,
+            'status_kamar'      => 'tersedia',
+            'status_verifikasi' => 'terverifikasi',
+            'catatan_admin'     => 'Data valid dan lengkap.',
+        ];
+
+        $response = $this->actingAs($this->admin, 'sanctum')
+            ->patchJson('/api/admin/update-kost', $payload);
+
+        $response->assertStatus(200);
+
+        $this->assertDatabaseHas('notifikasi', [
+            'user_id'         => $this->owner->id,
+            'kategori'        => 'properti',
+            'tipe_badge'      => 'listing_status',
+            'label_badge'     => 'TERVERIFIKASI',
+            'warna_badge'     => 'success',
+            'referensi_tipe'  => 'kost',
+            'referensi_id'    => $kost->kost_id,
+        ]);
+    }
 }

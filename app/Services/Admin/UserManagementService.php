@@ -25,6 +25,11 @@ class UserManagementService implements UserManagementServiceInterface
         return $this->userRepository->getAllUsers($filters, $perPage);
     }
 
+    public function getUserCounters(): array
+    {
+        return $this->userRepository->getUserCounters();
+    }
+
     public function getUserDetail(string $id): User
     {
         /** @var User|null $user */
@@ -56,7 +61,7 @@ class UserManagementService implements UserManagementServiceInterface
                 $this->userRepository->upsertOwnerKost($user, $namaKos);
             }
 
-            return $user->fresh(['roles', 'kost']);
+            return $user->load(['roles', 'kost']);
         });
     }
 
@@ -64,32 +69,31 @@ class UserManagementService implements UserManagementServiceInterface
     {
         $user = $this->getUserDetail($id);
 
-        return DB::transaction(function () use ($user, $data, $avatar) {
-            if (isset($data['role'])) {
-                $user->syncRoles([$data['role']]);
-                unset($data['role']);
-            }
+        $role = $data['role'] ?? null;
+        $namaKos = $data['nama_kos'] ?? null;
+        unset($data['role'], $data['nama_kos']);
 
-            if (empty($data['password'])) {
-                unset($data['password']);
-            }
-
-            if (array_key_exists('nama_kos', $data)) {
-                if ($user->hasRole(RoleName::OWNER_KOS) && !empty($data['nama_kos'])) {
-                    $this->userRepository->upsertOwnerKost($user, $data['nama_kos']);
-                }
-                unset($data['nama_kos']);
-            }
-
-            if ($avatar) {
+        if ($avatar) {
+            if ($user->avatar) {
                 $this->fileStorage->delete($user->avatar);
-                $data['avatar'] = $this->fileStorage->store($avatar, 'avatars');
+            }
+            $data['avatar'] = $this->fileStorage->store($avatar, 'avatars');
+        }
+
+        return DB::transaction(function () use ($user, $data, $role, $namaKos) {
+            if (!empty($data)) {
+                $user->update($data);
             }
 
-            /** @var User $updated */
-            $updated = $this->userRepository->update($user, $data);
+            if ($role) {
+                $user->syncRoles([$role]);
+            }
 
-            return $updated->fresh(['roles', 'kost']);
+            if ($namaKos && ($role === RoleName::OWNER_KOS->value || $user->hasRole(RoleName::OWNER_KOS->value))) {
+                $this->userRepository->upsertOwnerKost($user, $namaKos);
+            }
+
+            return $user->fresh(['roles', 'kost']);
         });
     }
 
@@ -97,14 +101,16 @@ class UserManagementService implements UserManagementServiceInterface
     {
         $user = $this->getUserDetail($id);
 
-        if ($currentUser->id === $user->id) {
+        if ($user->id === $currentUser->id) {
             throw ValidationException::withMessages([
                 'user' => ['Anda tidak dapat menghapus akun Anda sendiri.'],
             ]);
         }
 
-        $this->fileStorage->delete($user->avatar);
+        if ($user->avatar) {
+            $this->fileStorage->delete($user->avatar);
+        }
 
-        return $this->userRepository->delete($user);
+        return $this->userRepository->delete($id);
     }
 }
