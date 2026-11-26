@@ -26,6 +26,8 @@ enum TipeBadgeNotifikasi: string
     case PENYEWA_MENUNGGAK = 'penyewa_menunggak';
     case WITHDRAW_STATUS = 'withdraw_status';
     case LISTING_STATUS = 'listing_status';
+    case REVISI_PENGAJUAN = 'revisi_pengajuan';
+    case PENGAJUAN_DITOLAK = 'pengajuan_ditolak';
 
     // Admin / Super Admin
     case OWNER_BARU = 'owner_baru';
@@ -61,6 +63,7 @@ enum TipeBadgeNotifikasi: string
             self::PENYEWA_MENUNGGAK => 'MENUNGGAK',
             self::WITHDRAW_STATUS   => 'PENARIKAN DANA',
             self::LISTING_STATUS    => 'STATUS LISTING',
+            self::REVISI_PENGAJUAN, self::PENGAJUAN_DITOLAK => 'PERLU REVISI',
             self::OWNER_BARU        => 'OWNER BARU',
             self::VERIFIKASI_LISTING => 'VERIFIKASI KOST',
             self::PERMINTAAN_WITHDRAW => 'WITHDRAW REQUEST',
@@ -73,7 +76,7 @@ enum TipeBadgeNotifikasi: string
     {
         return match ($this) {
             self::JATUH_TEMPO, self::PEMBAYARAN_EXPIRED, self::BOOKING_DITOLAK, self::PENYEWA_MENUNGGAK, self::ERROR_WEBHOOK => 'danger',
-            self::DALAM_PENGERJAAN, self::LAPORAN_BARU, self::PENGINGAT_SEWA, self::PERMINTAAN_WITHDRAW => 'warning',
+            self::DALAM_PENGERJAAN, self::LAPORAN_BARU, self::PENGINGAT_SEWA, self::PERMINTAAN_WITHDRAW, self::REVISI_PENGAJUAN, self::PENGAJUAN_DITOLAK => 'warning',
             self::PENGUMUMAN_KOS, self::BOOKING_TERKIRIM, self::OWNER_BARU => 'info',
             self::PENGAMANAN_AKUN, self::WITHDRAW_STATUS => 'teal',
             self::PEMBAYARAN_LUNAS, self::BOOKING_DISETUJUI, self::DANA_MASUK, self::LISTING_STATUS, self::VERIFIKASI_LISTING => 'success',

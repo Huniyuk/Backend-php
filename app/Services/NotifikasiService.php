@@ -82,9 +82,9 @@ class NotifikasiService implements NotifikasiServiceInterface
         return $this->notifikasiRepo->markAsRead($id, $user);
     }
 
-    public function markAllAsRead(User $user): int
+    public function markAllAsRead(User $user, ?string $kategori = null): int
     {
-        return $this->notifikasiRepo->markAllAsRead($user);
+        return $this->notifikasiRepo->markAllAsRead($user, $kategori);
     }
 
     public function delete(string $id, User $user): bool

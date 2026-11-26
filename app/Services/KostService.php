@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\KategoriNotifikasi;
+use App\Enums\TipeBadgeNotifikasi;
 use App\Models\Kost;
 use App\Models\User;
 use App\Repositories\Interfaces\KategoriRepositoryInterface;
 use App\Repositories\Interfaces\KostRepositoryInterface;
 use App\Services\Contracts\KostServiceInterface;
+use App\Services\Contracts\NotifikasiServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -15,7 +18,8 @@ class KostService implements KostServiceInterface
 {
     public function __construct(
         protected KostRepositoryInterface $kostRepository,
-        protected KategoriRepositoryInterface $kategoriRepository
+        protected KategoriRepositoryInterface $kategoriRepository,
+        protected ?NotifikasiServiceInterface $notifikasiService = null
     ) {}
 
     public function tambahKost(User $user, array $data): Kost
@@ -52,7 +56,82 @@ class KostService implements KostServiceInterface
             }
         }
 
-        return DB::transaction(fn () => $this->kostRepository->updateKost($kost->kost_id, $data));
+        /** @var Kost $updatedKost */
+        $updatedKost = DB::transaction(fn () => $this->kostRepository->updateKost($kost->kost_id, $data));
+
+        if (isset($data['status_verifikasi'])) {
+            $this->kirimNotifikasiStatusVerifikasi(
+                actor: $user,
+                kost: $updatedKost,
+                statusVerifikasi: (string) $data['status_verifikasi'],
+                catatanAdmin: $data['catatan_admin'] ?? $updatedKost->catatan_admin
+            );
+        }
+
+        return $updatedKost;
+    }
+
+    protected function kirimNotifikasiStatusVerifikasi(
+        User $actor,
+        Kost $kost,
+        string $statusVerifikasi,
+        ?string $catatanAdmin
+    ): void {
+        $owner = $kost->user ?? User::find($kost->user_id);
+        if (!$owner) {
+            return;
+        }
+
+        $notifikasiService = $this->notifikasiService ?? app(NotifikasiServiceInterface::class);
+        $statusNormalized = strtolower(trim($statusVerifikasi));
+
+        if (in_array($statusNormalized, ['ditolak', 'revisi', 'perlu_revisi'])) {
+            $pesan = !empty($catatanAdmin)
+                ? "Pengajuan kos \"{$kost->nama_kost}\" memerlukan revisi: {$catatanAdmin}. Silakan perbarui data pengajuan Anda agar dapat diproses kembali."
+                : "Pengajuan kos \"{$kost->nama_kost}\" memerlukan revisi. Silakan periksa catatan admin dan perbarui data pengajuan Anda agar dapat diproses kembali.";
+
+            $notifikasiService->kirimNotifikasi($owner, [
+                'kategori'        => KategoriNotifikasi::PROPERTI->value,
+                'tipe_badge'      => TipeBadgeNotifikasi::REVISI_PENGAJUAN->value,
+                'label_badge'     => 'PERLU REVISI',
+                'warna_badge'     => 'warning',
+                'judul'           => "Revisi Pengajuan Kos: {$kost->nama_kost}",
+                'pesan'           => $pesan,
+                'pengirim_nama'   => $actor->name ?? 'Admin Huniyuk',
+                'referensi_tipe'  => 'kost',
+                'referensi_id'    => $kost->kost_id,
+                'referensi_nomor' => $kost->kost_id,
+                'actions'         => [
+                    [
+                        'label'      => 'Revisi Pengajuan',
+                        'tipe'       => 'primary',
+                        'action_key' => 'revisi_pengajuan',
+                        'url'        => "/owner/kost/{$kost->kost_id}/edit",
+                    ],
+                ],
+            ]);
+        } elseif (in_array($statusNormalized, ['terverifikasi', 'disetujui'])) {
+            $notifikasiService->kirimNotifikasi($owner, [
+                'kategori'        => KategoriNotifikasi::PROPERTI->value,
+                'tipe_badge'      => TipeBadgeNotifikasi::LISTING_STATUS->value,
+                'label_badge'     => 'TERVERIFIKASI',
+                'warna_badge'     => 'success',
+                'judul'           => "Pengajuan Kos Disetujui: {$kost->nama_kost}",
+                'pesan'           => "Selamat! Pengajuan kos \"{$kost->nama_kost}\" telah disetujui dan kini aktif ditampilkan.",
+                'pengirim_nama'   => $actor->name ?? 'Admin Huniyuk',
+                'referensi_tipe'  => 'kost',
+                'referensi_id'    => $kost->kost_id,
+                'referensi_nomor' => $kost->kost_id,
+                'actions'         => [
+                    [
+                        'label'      => 'Lihat Kos',
+                        'tipe'       => 'primary',
+                        'action_key' => 'lihat_kost',
+                        'url'        => "/owner/kost/{$kost->kost_id}",
+                    ],
+                ],
+            ]);
+        }
     }
 
     public function hapusKost(User $user, string $id): bool

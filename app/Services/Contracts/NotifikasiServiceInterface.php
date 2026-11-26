@@ -16,7 +16,7 @@ interface NotifikasiServiceInterface
 
     public function markAsRead(string $id, User $user): bool;
 
-    public function markAllAsRead(User $user): int;
+    public function markAllAsRead(User $user, ?string $kategori = null): int;
 
     public function delete(string $id, User $user): bool;
 

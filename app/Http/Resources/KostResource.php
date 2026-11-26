@@ -35,6 +35,7 @@ class KostResource extends JsonResource
             'alamat'                    => $this->alamat,
             'sisa_kamar'                => $this->sisa_kamar,
             'status_verifikasi'         => $this->status_verifikasi,
+            'catatan_admin'             => $this->catatan_admin,
             'foto_kost'                 => $this->foto_kost,
             'kategori' => [
                 'nama_kategori' => $this->kategori?->nama_kategori,

@@ -18,16 +18,37 @@ class UserController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->only(['search', 'role']);
+        $filters = $request->only([
+            'search',
+            'role',
+            'peran',
+            'nama',
+            'name',
+            'email',
+            'no_hp',
+            'phone_number',
+            'phone',
+        ]);
         $perPage = (int) $request->query('per_page', 10);
 
         $users = $this->userService->getUsers($filters, $perPage);
+        $counters = $this->userService->getUserCounters();
 
         return $this->paginatedResponse(
             $users,
             UserResource::collection($users),
-            'Daftar pengguna berhasil dimuat.'
+            'Daftar pengguna berhasil dimuat.',
+            [
+                'counters' => $counters,
+            ]
         );
+    }
+
+    public function stats(): JsonResponse
+    {
+        $counters = $this->userService->getUserCounters();
+
+        return $this->successResponse($counters, 'Statistik pengguna berhasil dimuat.');
     }
 
     public function show(string $id): JsonResponse

@@ -579,4 +579,246 @@ class NotifikasiTest extends TestCase
             'label_badge' => 'LAPORAN BARU',
         ]);
     }
+
+    public function test_notifikasi_mendukung_pagination_dengan_page_dan_per_page(): void
+    {
+        // Buat 12 notifikasi untuk penghuni
+        for ($i = 1; $i <= 12; $i++) {
+            Notifikasi::create([
+                'user_id'     => $this->penghuni->id,
+                'kategori'    => KategoriNotifikasi::INFO_KAMAR->value,
+                'tipe_badge'  => TipeBadgeNotifikasi::PENGUMUMAN_KOS->value,
+                'label_badge' => 'PENGUMUMAN KOS',
+                'judul'       => "Notifikasi Nomor {$i}",
+                'pesan'       => "Isi pesan notifikasi ke-{$i}.",
+                'created_at'  => now()->subMinutes(12 - $i),
+            ]);
+        }
+
+        // 1. Ambil halaman 1 dengan per_page = 5
+        $resPage1 = $this->actingAs($this->penghuni)
+            ->getJson('/api/tenant/notifications?per_page=5&page=1');
+
+        $resPage1->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('meta.total', 12)
+            ->assertJsonPath('meta.has_more', true)
+            ->assertJsonPath('pagination.current_page', 1);
+
+        $this->assertCount(5, $resPage1->json('data'));
+
+        // 2. Ambil halaman 2 dengan per_page = 5
+        $resPage2 = $this->actingAs($this->penghuni)
+            ->getJson('/api/tenant/notifications?per_page=5&page=2');
+
+        $resPage2->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('meta.total', 12)
+            ->assertJsonPath('meta.has_more', true);
+
+        $this->assertCount(5, $resPage2->json('data'));
+
+        // 3. Ambil halaman 3 (halaman terakhir, sisa 2 item)
+        $resPage3 = $this->actingAs($this->penghuni)
+            ->getJson('/api/tenant/notifications?per_page=5&page=3');
+
+        $resPage3->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('meta.current_page', 3)
+            ->assertJsonPath('meta.has_more', false);
+
+        $this->assertCount(2, $resPage3->json('data'));
+    }
+
+    public function test_filter_notifikasi_kategori_dan_alias(): void
+    {
+        // 1. Tagihan pembayaran
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+            'label_badge' => 'JATUH TEMPO',
+            'judul'       => 'Tagihan Sewa Masuk',
+            'pesan'       => 'Segera lakukan pelunasan.',
+        ]);
+
+        // 2. Info kamar & fasilitas
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::INFO_KAMAR->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::PENGUMUMAN_KOS->value,
+            'label_badge' => 'PENGUMUMAN KOS',
+            'judul'       => 'Perbaikan Fasilitas WiFi',
+            'pesan'       => 'Jaringan WiFi sedang dalam maintenance.',
+        ]);
+
+        // 3. Laporan keluhan
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::LAPORAN_KELUHAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::DALAM_PENGERJAAN->value,
+            'label_badge' => 'DALAM PENGERJAAN',
+            'judul'       => 'Keluhan AC Sedang Dikerjakan',
+            'pesan'       => 'Teknisi sedang menuju kamar.',
+        ]);
+
+        // 4. Promo komunitas
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::PROMO_KOMUNITAS->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::PROGRAM_EKSKLUSIF->value,
+            'label_badge' => 'PROMO SPESIAL',
+            'judul'       => 'Promo Potongan Sewa 10%',
+            'pesan'       => 'Gunakan kode HUNISANTAI.',
+        ]);
+
+        // Filter tagihan_pembayaran dan alias 'tagihan' / 'pembayaran'
+        $resTagihan = $this->actingAs($this->penghuni)->getJson('/api/tenant/notifications?kategori=tagihan');
+        $resTagihan->assertStatus(200)->assertJsonPath('data.0.judul', 'Tagihan Sewa Masuk');
+
+        $resBayar = $this->actingAs($this->penghuni)->getJson('/api/tenant/notifications?kategori=pembayaran');
+        $resBayar->assertStatus(200)->assertJsonPath('data.0.judul', 'Tagihan Sewa Masuk');
+
+        // Filter info kamar & fasilitas dan alias 'info' / 'fasilitas'
+        $resInfo = $this->actingAs($this->penghuni)->getJson('/api/tenant/notifications?kategori=info_kamar');
+        $resInfo->assertStatus(200)->assertJsonPath('data.0.judul', 'Perbaikan Fasilitas WiFi');
+
+        $resFasilitas = $this->actingAs($this->penghuni)->getJson('/api/tenant/notifications?kategori=fasilitas');
+        $resFasilitas->assertStatus(200)->assertJsonPath('data.0.judul', 'Perbaikan Fasilitas WiFi');
+
+        // Filter laporan keluhan dan alias 'laporan' / 'keluhan'
+        $resLaporan = $this->actingAs($this->penghuni)->getJson('/api/tenant/notifications?kategori=laporan');
+        $resLaporan->assertStatus(200)->assertJsonPath('data.0.judul', 'Keluhan AC Sedang Dikerjakan');
+
+        // Filter promo komunitas dan alias 'promo'
+        $resPromo = $this->actingAs($this->penghuni)->getJson('/api/tenant/notifications?kategori=promo');
+        $resPromo->assertStatus(200)->assertJsonPath('data.0.judul', 'Promo Potongan Sewa 10%');
+    }
+
+    public function test_filter_notifikasi_rentang_waktu_30_hari(): void
+    {
+        // Notifikasi dalam 30 hari (dibuat 10 hari lalu)
+        $notifBaru = Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::INFO_KAMAR->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::INFO_UMUM->value,
+            'label_badge' => 'INFO PENTING',
+            'judul'       => 'Notifikasi Dalam 30 Hari',
+            'pesan'       => 'Pemberitahuan aktif.',
+        ]);
+        $notifBaru->created_at = now()->subDays(10);
+        $notifBaru->save();
+
+        // Notifikasi lampau lebih dari 30 hari (dibuat 45 hari lalu)
+        $notifLama = Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::INFO_KAMAR->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::INFO_UMUM->value,
+            'label_badge' => 'INFO PENTING',
+            'judul'       => 'Notifikasi Lampau',
+            'pesan'       => 'Pemberitahuan lama.',
+        ]);
+        $notifLama->created_at = now()->subDays(45);
+        $notifLama->save();
+
+        // Query dengan rentang_waktu = 30_hari
+        $resRentang = $this->actingAs($this->penghuni)
+            ->getJson('/api/tenant/notifications?rentang_waktu=30_hari');
+
+        $resRentang->assertStatus(200);
+        $this->assertCount(1, $resRentang->json('data'));
+        $this->assertEquals('Notifikasi Dalam 30 Hari', $resRentang->json('data.0.judul'));
+
+        // Query dengan alias waktu = 30hari
+        $resAlias = $this->actingAs($this->penghuni)
+            ->getJson('/api/tenant/notifications?waktu=30hari');
+
+        $resAlias->assertStatus(200);
+        $this->assertCount(1, $resAlias->json('data'));
+    }
+
+    public function test_filter_notifikasi_pencarian_search_dan_q(): void
+    {
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::INFO_KAMAR->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::PENGUMUMAN_KOS->value,
+            'label_badge' => 'PENGUMUMAN KOS',
+            'judul'       => 'Pemberitahuan Kerja Bakti Bersama',
+            'pesan'       => 'Akan diadakan kerja bakti di lingkungan kos.',
+        ]);
+
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::INFO_KAMAR->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::PENGUMUMAN_KOS->value,
+            'label_badge' => 'PENGUMUMAN KOS',
+            'judul'       => 'Pembersihan Toren Air',
+            'pesan'       => 'Pasokan air dimatikan sementara.',
+        ]);
+
+        // Search via parameter 'search'
+        $resSearch = $this->actingAs($this->penghuni)
+            ->getJson('/api/tenant/notifications?search=Bakti');
+
+        $resSearch->assertStatus(200);
+        $this->assertCount(1, $resSearch->json('data'));
+        $this->assertEquals('Pemberitahuan Kerja Bakti Bersama', $resSearch->json('data.0.judul'));
+
+        // Search via alias 'q'
+        $resQ = $this->actingAs($this->penghuni)
+            ->getJson('/api/tenant/notifications?q=Toren');
+
+        $resQ->assertStatus(200);
+        $this->assertCount(1, $resQ->json('data'));
+        $this->assertEquals('Pembersihan Toren Air', $resQ->json('data.0.judul'));
+    }
+
+    public function test_tandai_semua_notifikasi_sudah_dibaca(): void
+    {
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+            'label_badge' => 'JATUH TEMPO',
+            'judul'       => 'Tagihan 1',
+            'pesan'       => 'Pesan tagihan 1',
+            'dibaca_pada' => null,
+        ]);
+
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::INFO_KAMAR->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::INFO_UMUM->value,
+            'label_badge' => 'INFO PENTING',
+            'judul'       => 'Info 2',
+            'pesan'       => 'Pesan info 2',
+            'dibaca_pada' => null,
+        ]);
+
+        $this->assertEquals(2, Notifikasi::where('user_id', $this->penghuni->id)->whereNull('dibaca_pada')->count());
+
+        // POST mark-all-as-read
+        $response = $this->actingAs($this->penghuni)
+            ->postJson('/api/tenant/notifications/mark-all-as-read');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.total_dibaca', 2);
+
+        $this->assertEquals(0, Notifikasi::where('user_id', $this->penghuni->id)->whereNull('dibaca_pada')->count());
+
+        // PATCH mark-all-as-read juga berfungsi
+        $patchResponse = $this->actingAs($this->penghuni)
+            ->patchJson('/api/tenant/notifications/mark-all-as-read');
+
+        $patchResponse->assertStatus(200)
+            ->assertJsonPath('success', true);
+    }
 }
