@@ -86,6 +86,8 @@ $registerApiRoutes = static function (): void {
 
             // User Management
             Route::prefix('users')->group(function () {
+                Route::get('/stats', [UserController::class, 'stats']);
+                Route::get('/summary', [UserController::class, 'stats']);
                 Route::get('/', [UserController::class, 'index']);
                 Route::post('/', [UserController::class, 'store']);
                 Route::get('/{user}', [UserController::class, 'show']);
@@ -99,13 +101,6 @@ $registerApiRoutes = static function (): void {
             Route::delete('/delete-information/{id}', [InformasiController::class, 'delete']);
             Route::get('/view-information/{id}', [InformasiController::class, 'index']);
             Route::get('/view-information-all', [InformasiController::class, 'indexAll']);
-
-            // Damage Reports
-            Route::prefix('damage-reports')->group(function () {
-                Route::get('/', [LaporanKerusakanController::class, 'index']);
-                Route::get('/{id}', [LaporanKerusakanController::class, 'show']);
-                Route::patch('/{id}/status', [LaporanKerusakanController::class, 'updateStatus']);
-            });
 
             // Admin Notifications
             Route::prefix('notifications')->group(function () {

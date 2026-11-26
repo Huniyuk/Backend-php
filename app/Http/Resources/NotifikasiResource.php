@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\KategoriNotifikasi;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,13 +20,7 @@ class NotifikasiResource extends JsonResource
             'user_id'        => $this->user_id,
             'kategori'       => [
                 'value' => $this->kategori,
-                'label' => match ($this->kategori) {
-                    'tagihan_pembayaran' => 'Tagihan & Pembayaran',
-                    'info_kamar'         => 'Info Kamar & Fasilitas',
-                    'laporan_keluhan'    => 'Laporan & Keluhan',
-                    'promo_komunitas'    => 'Promo & Komunitas',
-                    default              => ucfirst(str_replace('_', ' ', $this->kategori)),
-                },
+                'label' => KategoriNotifikasi::tryFrom($this->kategori)?->label() ?? ucfirst(str_replace('_', ' ', $this->kategori)),
             ],
             'badge'          => [
                 'tipe'  => $this->tipe_badge,

@@ -60,9 +60,19 @@ class AdminUserManagementTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonStructure([
                 'message',
+                'counters' => [
+                    'penyewa_aktif',
+                    'pemilik_owner',
+                    'total_admin',
+                    'total_akun',
+                ],
                 'data',
                 'meta' => ['current_page', 'last_page', 'per_page', 'total'],
-            ]);
+            ])
+            ->assertJsonPath('counters.penyewa_aktif', 1)
+            ->assertJsonPath('counters.pemilik_owner', 1)
+            ->assertJsonPath('counters.total_admin', 1)
+            ->assertJsonPath('counters.total_akun', 3);
         $this->assertCount(3, $response->json('data')); // admin + owner + tenant
 
         // 2. Filter by role
@@ -78,6 +88,29 @@ class AdminUserManagementTest extends TestCase
         $searchResponse->assertStatus(200);
         $this->assertCount(1, $searchResponse->json('data'));
         $this->assertEquals('Siti Tenant', $searchResponse->json('data.0.name'));
+
+        // 4. Search by email
+        $searchEmailRes = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/users?email=budi@owner.com');
+        $searchEmailRes->assertStatus(200);
+        $this->assertCount(1, $searchEmailRes->json('data'));
+        $this->assertEquals('Budi Owner', $searchEmailRes->json('data.0.name'));
+
+        // 5. Search by no hp
+        $tenant->update(['phone_number' => '08991234567']);
+        $searchPhoneRes = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/users?no_hp=08991234567');
+        $searchPhoneRes->assertStatus(200);
+        $this->assertCount(1, $searchPhoneRes->json('data'));
+        $this->assertEquals('Siti Tenant', $searchPhoneRes->json('data.0.name'));
+
+        // 6. Test dedicated stats endpoint
+        $statsResponse = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/users/stats');
+        $statsResponse->assertStatus(200)
+            ->assertJsonPath('data.penyewa_aktif', 1)
+            ->assertJsonPath('data.pemilik_owner', 1)
+            ->assertJsonPath('data.total_akun', 3);
     }
 
     public function test_admin_can_view_single_user_detail(): void
