@@ -159,7 +159,7 @@ class AuthService implements AuthServiceInterface
     {
         if ($avatar) {
             $this->fileStorage->delete($user->avatar);
-            $data['avatar'] = $this->fileStorage->store($avatar, 'avatars');
+            $data['avatar'] = $this->fileStorage->storeAvatar($avatar);
         }
 
         if ($user->hasRole(RoleName::OWNER_KOS) && array_key_exists('nama_kos', $data) && !empty($data['nama_kos'])) {

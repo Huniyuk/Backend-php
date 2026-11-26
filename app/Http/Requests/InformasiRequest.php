@@ -23,22 +23,17 @@ class InformasiRequest extends FormRequest
     public function rules(): array
     {
         return [
-
-            'informasi' => 'required|string'
-            //
+            'informasi' => ['required', 'string'],
+            'nama_kost' => ['nullable', 'string'],
         ];
     }
 
-
     public function messages(): array
     {
-
         return [
-
             'informasi.required' => "informasi harus diisi",
-            'informasi.string' => 'informasi harus berupa huruf'
-
+            'informasi.string' => 'informasi harus berupa huruf',
+            'nama_kost.string' => 'nama kost harus berupa huruf',
         ];
-
     }
 }
