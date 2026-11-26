@@ -187,6 +187,7 @@ class ProfileSecurityOtpTest extends TestCase
         $this->assertEquals('new_tenant@huniyuk.com', $tenant->email);
         $this->assertEquals('089876543210', $tenant->phone_number);
         $this->assertNotNull($tenant->avatar);
+        $this->assertStringEndsWith('.webp', $tenant->avatar);
         Storage::disk('public')->assertExists($tenant->avatar);
     }
 

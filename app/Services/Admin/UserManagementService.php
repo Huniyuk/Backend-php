@@ -49,7 +49,7 @@ class UserManagementService implements UserManagementServiceInterface
         unset($data['role'], $data['nama_kos']);
 
         if ($avatar) {
-            $data['avatar'] = $this->fileStorage->store($avatar, 'avatars');
+            $data['avatar'] = $this->fileStorage->storeAvatar($avatar);
         }
 
         return DB::transaction(function () use ($data, $role, $namaKos) {
@@ -77,7 +77,7 @@ class UserManagementService implements UserManagementServiceInterface
             if ($user->avatar) {
                 $this->fileStorage->delete($user->avatar);
             }
-            $data['avatar'] = $this->fileStorage->store($avatar, 'avatars');
+            $data['avatar'] = $this->fileStorage->storeAvatar($avatar);
         }
 
         return DB::transaction(function () use ($user, $data, $role, $namaKos) {
