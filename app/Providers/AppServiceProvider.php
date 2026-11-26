@@ -21,8 +21,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
-    }
+        // Bind repository interfaces to concrete implementations
+        $this->app->bind(\App\Repositories\Contracts\KostRepositoryInterface::class, \App\Repositories\Implementasi\KostRepository::class);    }
 
     public function boot(): void
     {

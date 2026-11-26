@@ -10,6 +10,9 @@ use App\Http\Resources\KostResource;
 use App\Services\Contracts\KostServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Helpers\ResponseHandler;
+use App\Http\Requests\RentKostRequest;
+use Throwable;
 
 class KostController extends Controller
 {
@@ -94,5 +97,36 @@ class KostController extends Controller
             KostResource::collection($kosts),
             'Data kost berhasil difilter.'
         );
+    }
+
+    
+    public function rent($id,RentKostRequest $requestKost) {
+
+        try {
+
+            $data_user = $requestKost->user()->id;
+
+            $data_kost = $this->kostService->sewa_kost($id,$data_user,$requestKost->validated());
+
+
+            return ResponseHandler::success(
+
+                'kost berhasil disewa',
+                $data_kost
+
+            );
+
+
+        }catch (Throwable $e) {
+
+
+            return ResponseHandler::error(
+
+                'kost gagal disewa'
+
+            );
+
+        }
+
     }
 }

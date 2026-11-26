@@ -8,8 +8,10 @@
     use App\Models\FasilitasKost;
     use App\Models\Kategori;
     use App\Models\KategoriKost;
+    use App\Models\KostUser;
+    use App\Models\User;
     use App\Repositories\Contracts\KostRepositoryInterface;
-    use App\Repositories\Implementasi\KategoriRepository;
+    use App\Repositories\KategoriRepository;
 
 
     class KostRepository implements KostRepositoryInterface {
@@ -188,6 +190,53 @@
 
         }
 
+
+        public function rent($id_kost, $id_user, array $data) {
+
+
+            $data_kost = Kost::where('kost_id',$id_kost)->first();
+
+
+            $getinput = [
+
+                'user_id' => $id_user,
+                'kost_id' => $id_kost,
+                'tanggal_masuk' => $data['tanggal_masuk'],
+                'durasi_bulan' => $data['durasi_bulan'],
+                'tanggal_keluar' => $data['tanggal_keluar'],
+                'total_harga' => $data_kost->harga,
+                'status' => 'pending'
+
+            ];
+
+
+            return KostUser::create($getinput);
+
+
+        }
+
+        public function viewRentUser($id) {
+
+            return KostUser::where('user_id',$id)->whereIn('status',['pending','disetujui'])->get();
+
+
+        }
+
+        public function updateRent($id_kost, array $data) {
+
+            $data_kost = KostUser::where('kost_id',$id_kost)->first();
+
+            $data_kost->update([
+                'status' => $data['status'],
+                'alasan_penolakan' => $data['alasan_penolakan']
+            ]);
+
+
+            return $data_kost;
+
+
+        }
+ 
 
     }
 

@@ -18,6 +18,10 @@
 
         public function status_verifikasi($id, $status);
 
+        public function sewa_kost($kost_id,$user_id,array $data);
+
+        public function ubah_status($kost_id, array $data);
+
     }
 
 
