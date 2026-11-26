@@ -148,6 +148,7 @@ class AdminUserManagementTest extends TestCase
         $this->assertTrue($user->hasRole(RoleName::OWNER_KOS));
         $this->assertEquals('Kost Melati Indah', $user->kost->nama_kost);
         $this->assertNotNull($user->avatar);
+        $this->assertStringEndsWith('.webp', $user->avatar);
         Storage::disk('public')->assertExists($user->avatar);
     }
 
