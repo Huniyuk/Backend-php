@@ -22,7 +22,7 @@ interface NotifikasiRepositoryInterface extends BaseRepositoryInterface
 
     public function markAsRead(string $id, User $user): bool;
 
-    public function markAllAsRead(User $user): int;
+    public function markAllAsRead(User $user, ?string $kategori = null): int;
 
     public function deleteForUser(string $id, User $user): bool;
 

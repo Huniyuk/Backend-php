@@ -69,13 +69,14 @@ class NotifikasiController extends Controller
 
     public function markAllAsRead(Request $request): JsonResponse
     {
-        $count = $this->notifikasiService->markAllAsRead($request->user());
+        $kategori = $request->input('kategori');
+        $count = $this->notifikasiService->markAllAsRead($request->user(), $kategori);
 
         return $this->successResponse(
-            ['total_dibaca' => $count],
+            ['total_dibaca' => $count, 'unread_total' => 0],
             'Semua notifikasi berhasil ditandai sudah dibaca.',
             200,
-            ['total_dibaca' => $count]
+            ['total_dibaca' => $count, 'unread_total' => 0]
         );
     }
 

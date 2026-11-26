@@ -34,7 +34,8 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
 
     public function getNotifikasiForUser(User $user, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        $perPage = min(max($perPage, 1), 100);
+        $perPage = min(max((int) ($filters['per_page'] ?? $perPage), 1), 100);
+        $page = !empty($filters['page']) ? (int) $filters['page'] : null;
         $query = $this->model->newQuery()->with(['user', 'user.roles']);
 
         // Jika bukan admin, hanya ambil notifikasi miliknya sendiri
@@ -68,9 +69,11 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
         }
 
         // Filter Rentang Waktu
-        if (!empty($filters['rentang_waktu'])) {
-            match ($filters['rentang_waktu']) {
+        $rentangWaktu = $filters['rentang_waktu'] ?? $filters['waktu'] ?? null;
+        if (!empty($rentangWaktu)) {
+            match ($rentangWaktu) {
                 'hari_ini' => $query->whereDate('created_at', now()->today()),
+                'kemarin'  => $query->whereDate('created_at', now()->subDay()->toDateString()),
                 '7_hari'   => $query->where('created_at', '>=', now()->subDays(7)),
                 '30_hari'  => $query->where('created_at', '>=', now()->subDays(30)),
                 default    => null,
@@ -78,11 +81,14 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
         }
 
         // Filter Pencarian
-        if (!empty($filters['search'])) {
-            $search = '%' . $filters['search'] . '%';
+        $searchTerm = $filters['search'] ?? $filters['q'] ?? null;
+        if (!empty($searchTerm)) {
+            $search = '%' . $searchTerm . '%';
             $query->where(function ($q) use ($search) {
                 $q->where('judul', 'like', $search)
                     ->orWhere('pesan', 'like', $search)
+                    ->orWhere('label_badge', 'like', $search)
+                    ->orWhere('tipe_badge', 'like', $search)
                     ->orWhere('referensi_nomor', 'like', $search)
                     ->orWhere('pengirim_nama', 'like', $search)
                     ->orWhereHas('user', function ($uq) use ($search) {
@@ -92,7 +98,12 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
             });
         }
 
-        return $query->latest('created_at')->paginate($perPage);
+        return $query->latest('created_at')->paginate(
+            perPage: $perPage,
+            columns: ['*'],
+            pageName: 'page',
+            page: $page
+        )->withQueryString();
     }
 
     public function getUnreadForUser(User $user, int $limit = 5): Collection
@@ -159,12 +170,16 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
         return true;
     }
 
-    public function markAllAsRead(User $user): int
+    public function markAllAsRead(User $user, ?string $kategori = null): int
     {
         $query = $this->model->newQuery()->whereNull('dibaca_pada');
 
         if (!$this->isAdmin($user)) {
             $query->where('user_id', $user->id);
+        }
+
+        if (!empty($kategori) && $kategori !== KategoriNotifikasi::SEMUA->value) {
+            $query->where('kategori', $kategori);
         }
 
         return $query->update(['dibaca_pada' => now()]);
