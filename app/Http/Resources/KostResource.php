@@ -37,6 +37,7 @@ class KostResource extends JsonResource
             'status_verifikasi'         => $this->status_verifikasi,
             'catatan_admin'             => $this->catatan_admin,
             'foto_kost'                 => $this->foto_kost,
+            'media'                     => KostMediaResource::collection($this->whenLoaded('media')),
             'kategori' => [
                 'nama_kategori' => $this->kategori?->nama_kategori,
             ],
