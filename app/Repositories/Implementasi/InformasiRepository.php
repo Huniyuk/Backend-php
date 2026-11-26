@@ -5,7 +5,7 @@
     use App\Models\Informasi;
     use App\Models\InformasiKost;
     use App\Models\Kost;
-    use App\Repositories\Contracts\InformasiRepositoryInterface;
+    use App\Repositories\InformasiRepositoryInterface;
 
     class InformasiRepository implements InformasiRepositoryInterface {
 

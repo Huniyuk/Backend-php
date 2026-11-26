@@ -6,8 +6,10 @@
     use App\Helpers\ResponseHandler;
     use App\Repositories\Contracts\KostRepositoryInterface;
     use App\Services\Contracts\KostServicesInterface;
-    use App\Repositories\Contracts\KategoriRepositoryInterface;
+    use App\Repositories\Interfaces\KategoriRepositoryInterface;
     use App\Helpers;
+    use Carbon\Carbon;
+
 
     class KostServices implements KostServicesInterface {
 
@@ -55,7 +57,7 @@
         public function ubah_kost(array $data) {
 
             if (!empty($data['nama_kategori'])) {
-                $data_kategori = $this->kategoriRepository->viewKategoriByname($data['nama_kategori']);
+                $data_kategori = $this->kategoriRepository->findByName($data['nama_kategori']);
                 if ($data_kategori) {
                     $data['kategori_id'] = $data_kategori->kategori_id;
                 }
@@ -100,6 +102,53 @@
 
 
             return $this->kostRepository->verifikasi($id,$status);
+
+        }
+
+
+        public function sewa_kost($kost_id, $user_id, array $data) {
+
+            $tanggal_masuk = Carbon::createFromFormat(
+
+                'd/m/Y',
+                $data['tanggal_masuk']
+
+            );
+
+            $tanggal_keluar = $tanggal_masuk->copy()->addMonthsNoOverflow($data['durasi_bulan']);
+
+            $data['tanggal_masuk'] = $tanggal_masuk->format('Y-m-d');
+            $data['tanggal_keluar'] = $tanggal_keluar->format('Y-m-d');
+
+
+
+
+            $data_user = $this->kostRepository->viewRentUser($user_id);
+
+            if ($data_user->isEmpty()) {
+                
+                return $this->kostRepository->rent($kost_id,$user_id,$data);
+
+            }
+
+            if ($data_user) {
+
+                throw new \Exception(
+
+                    'gagal menyewa kost, karena Anda sudah memiliki kost'
+
+                );
+
+            }
+
+            return $this->kostRepository->rent($kost_id,$user_id,$data);
+
+        }
+
+
+        public function ubah_status($kost_id, array $data) {
+
+            return $this->kostRepository->updateRent($kost_id,$data);
 
         }
 

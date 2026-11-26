@@ -8,7 +8,7 @@ use App\Http\Controllers\Api\Billing\TagihanController;
 use App\Http\Controllers\Api\Kos\FasilitasController;
 use App\Http\Controllers\Api\Kos\InformasiController;
 use App\Http\Controllers\Api\Kos\KategoriController;
-use App\Http\Controllers\Api\Kos\KostController;
+use App\Http\Controllers\KostController;
 use App\Http\Controllers\Api\Notification\NotifikasiController;
 use App\Http\Controllers\Api\Review\UlasanController;
 use App\Http\Controllers\Api\Ticket\LaporanKerusakanController;
@@ -64,6 +64,8 @@ $registerApiRoutes = static function (): void {
     Route::middleware(['auth:sanctum', 'role:admin'])
         ->prefix('admin')
         ->group(function () {
+
+            Route::patch('/update_status/{id}', [KostController::class, 'updateRent']);
 
             // Kost Management
             Route::patch('/verification-kost/{id}', [KostController::class, 'updateStatus']);
@@ -190,6 +192,10 @@ $registerApiRoutes = static function (): void {
     Route::middleware(['auth:sanctum', 'role:penghuni_kos'])
         ->prefix('tenant')
         ->group(function () {
+
+
+
+            Route::post('/rent/{id}',[KostController::class, 'rent']);
 
             // Reviews
             Route::post('/reviews', [UlasanController::class, 'store']);

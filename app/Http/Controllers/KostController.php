@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
+use App\Http\Requests\RentKostRequest;
 use App\Http\Resources\DetailkostResource;
 use App\Services\Implementasi\KostServices;
 use App\Http\Resources\KostResource;
@@ -11,6 +12,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Client\Request;
 use App\Http\Requests\VerifikasiRequest;
 use Throwable;
+use App\Http\Requests\UpdateStatus;
+
 
 class KostController extends Controller
 {
@@ -260,5 +263,61 @@ class KostController extends Controller
 
     }
 
+
+    public function rent($id,RentKostRequest $requestKost) {
+
+        try {
+
+            $data_user = $requestKost->user()->id;
+
+            $data_kost = $this->kostservices->sewa_kost($id,$data_user,$requestKost->validated());
+
+
+            return ResponseHandler::success(
+
+                'kost berhasil disewa',
+                $data_kost
+
+            );
+
+
+        }catch (Throwable $e) {
+
+
+            return ResponseHandler::error(
+
+                $e->getMessage()
+
+            );
+
+        }
+
+    }
+
+
+    public function updateRent($id,UpdateStatus $request) {
+
+        try {
+
+            $data_kost = $this->kostservices->ubah_status($id,$request->validated());
+
+
+            return ResponseHandler::success(
+                'sewa kost sudah diubah',
+                $data_kost
+            );
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                'gagal ubah sewa kost'
+
+            );
+
+        }
+
+    }
+ 
     //
 }

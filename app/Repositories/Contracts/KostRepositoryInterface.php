@@ -7,6 +7,8 @@
         public function create_kost(array $data);
         public function view_all();
 
+        public function viewRentUser($id);
+
         public function viewDetailKost($id);
 
         public function update_kost(array $data);
@@ -16,6 +18,11 @@
         public function filter(array $data);
 
         public function verifikasi($id, $status);
+
+        public function rent($id_kost,$id_user,array $data);
+
+        public function updateRent($id_kost,array $data);
+
     
     }
 

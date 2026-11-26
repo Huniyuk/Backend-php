@@ -10,4 +10,5 @@ interface KategoriRepositoryInterface extends BaseRepositoryInterface
     public function findByName(string $nama): ?Kategori;
 
     public function paginateKostByKategori(?string $namaKategori, int $perPage = 10): LengthAwarePaginator;
+
 }
