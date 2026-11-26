@@ -8,13 +8,21 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface KostServiceInterface
 {
-    public function tambahKost(User $user, array $data): Kost;
+    /**
+     * @param array<mixed> $data
+     * @param array<\Illuminate\Http\UploadedFile> $uploadedMedia
+     */
+    public function tambahKost(User $user, array $data, array $uploadedMedia = []): Kost;
 
     public function lihatSemua(int $perPage = 15): LengthAwarePaginator;
 
     public function lihatKost(string $id): Kost;
 
-    public function ubahKost(User $user, array $data): Kost;
+    /**
+     * @param array<mixed> $data
+     * @param array<\Illuminate\Http\UploadedFile> $uploadedMedia
+     */
+    public function ubahKost(User $user, array $data, array $uploadedMedia = []): Kost;
 
     public function hapusKost(User $user, string $id): bool;
 

@@ -8,6 +8,7 @@ use App\Models\Kost;
 use App\Models\User;
 use App\Repositories\Interfaces\KategoriRepositoryInterface;
 use App\Repositories\Interfaces\KostRepositoryInterface;
+use App\Services\Contracts\FileStorageServiceInterface;
 use App\Services\Contracts\KostServiceInterface;
 use App\Services\Contracts\NotifikasiServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -19,15 +20,38 @@ class KostService implements KostServiceInterface
     public function __construct(
         protected KostRepositoryInterface $kostRepository,
         protected KategoriRepositoryInterface $kategoriRepository,
+        protected FileStorageServiceInterface $fileStorage,
         protected ?NotifikasiServiceInterface $notifikasiService = null
     ) {}
 
-    public function tambahKost(User $user, array $data): Kost
+    public function tambahKost(User $user, array $data, array $uploadedMedia = []): Kost
     {
         Gate::forUser($user)->authorize('create', Kost::class);
         $data['user_id'] = $data['user_id'] ?? $user->id;
 
-        return DB::transaction(fn () => $this->kostRepository->createKost($data));
+        return DB::transaction(function () use ($data, $uploadedMedia) {
+            /** @var Kost $kost */
+            $kost = $this->kostRepository->createKost($data);
+
+            if (!empty($uploadedMedia)) {
+                $filesData = $this->fileStorage->storeManyWithMetadata($uploadedMedia, 'kost_media');
+                $filesDataWithTipe = array_map(function ($item) {
+                    $item['tipe_media'] = str_starts_with($item['file_type'] ?? '', 'video/') ? 'video' : 'foto';
+                    return $item;
+                }, $filesData);
+
+                $this->kostRepository->addMedia($kost, $filesDataWithTipe);
+
+                if (empty($kost->foto_kost)) {
+                    $firstFoto = collect($filesDataWithTipe)->firstWhere('tipe_media', 'foto');
+                    if ($firstFoto) {
+                        $kost->update(['foto_kost' => $firstFoto['file_path']]);
+                    }
+                }
+            }
+
+            return $kost->fresh(['kategori', 'fasilitas', 'user', 'media']);
+        });
     }
 
     public function lihatSemua(int $perPage = 15): LengthAwarePaginator
@@ -41,7 +65,7 @@ class KostService implements KostServiceInterface
         return $this->kostRepository->findOrFail($id);
     }
 
-    public function ubahKost(User $user, array $data): Kost
+    public function ubahKost(User $user, array $data, array $uploadedMedia = []): Kost
     {
         $id = $data['kost_id'] ?? $data['id'] ?? '';
         /** @var Kost $kost */
@@ -57,7 +81,37 @@ class KostService implements KostServiceInterface
         }
 
         /** @var Kost $updatedKost */
-        $updatedKost = DB::transaction(fn () => $this->kostRepository->updateKost($kost->kost_id, $data));
+        $updatedKost = DB::transaction(function () use ($kost, $data, $uploadedMedia) {
+            $updated = $this->kostRepository->updateKost($kost->kost_id, $data);
+
+            if (!empty($data['hapus_media_ids']) && is_array($data['hapus_media_ids'])) {
+                $deletedPaths = $this->kostRepository->deleteMedia($updated, $data['hapus_media_ids']);
+                foreach ($deletedPaths as $path) {
+                    $this->fileStorage->delete($path);
+                }
+            }
+
+            if (!empty($uploadedMedia)) {
+                $filesData = $this->fileStorage->storeManyWithMetadata($uploadedMedia, 'kost_media');
+                $filesDataWithTipe = array_map(function ($item) {
+                    $item['tipe_media'] = str_starts_with($item['file_type'] ?? '', 'video/') ? 'video' : 'foto';
+                    return $item;
+                }, $filesData);
+
+                $this->kostRepository->addMedia($updated, $filesDataWithTipe);
+            }
+
+            if (!empty($data['foto_utama_id'])) {
+                $this->kostRepository->setMediaUtama($updated, $data['foto_utama_id']);
+            } elseif (empty($updated->foto_kost)) {
+                $firstFoto = $updated->media()->where('tipe_media', 'foto')->first();
+                if ($firstFoto) {
+                    $updated->update(['foto_kost' => $firstFoto->file_path]);
+                }
+            }
+
+            return $updated->fresh(['kategori', 'fasilitas', 'user', 'media']);
+        });
 
         if (isset($data['status_verifikasi'])) {
             $this->kirimNotifikasiStatusVerifikasi(
@@ -137,9 +191,13 @@ class KostService implements KostServiceInterface
     public function hapusKost(User $user, string $id): bool
     {
         /** @var Kost $kost */
-        $kost = $this->kostRepository->findOrFail($id);
+        $kost = $this->kostRepository->findOrFail($id, ['media']);
 
         Gate::forUser($user)->authorize('delete', $kost);
+
+        foreach ($kost->media as $media) {
+            $this->fileStorage->delete($media->file_path);
+        }
 
         return $this->kostRepository->delete($kost);
     }

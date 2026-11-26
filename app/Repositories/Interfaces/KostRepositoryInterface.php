@@ -18,4 +18,17 @@ interface KostRepositoryInterface extends BaseRepositoryInterface
     public function filter(array $filters, int $perPage = 10): LengthAwarePaginator;
 
     public function isOwnedByUser(string $kostId, string $userId): bool;
+
+    /**
+     * @param array<array<string, mixed>> $filesData
+     */
+    public function addMedia(Kost $kost, array $filesData): void;
+
+    /**
+     * @param array<string> $mediaIds
+     * @return array<string>
+     */
+    public function deleteMedia(Kost $kost, array $mediaIds): array;
+
+    public function setMediaUtama(Kost $kost, string $mediaId): void;
 }
