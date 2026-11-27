@@ -11,7 +11,9 @@ use App\Http\Controllers\Api\Kos\KamarController;
 use App\Http\Controllers\Api\Kos\KategoriController;
 use App\Http\Controllers\Api\Kos\KostController;
 use App\Http\Controllers\Api\Notification\NotifikasiController;
+use App\Http\Controllers\Api\Owner\DashboardController as OwnerDashboardController;
 use App\Http\Controllers\Api\Review\UlasanController;
+use App\Http\Controllers\Api\Tenant\DashboardController as TenantDashboardController;
 use App\Http\Controllers\Api\Ticket\LaporanKerusakanController;
 use Illuminate\Support\Facades\Route;
 
@@ -135,6 +137,8 @@ $registerApiRoutes = static function (): void {
         ->prefix('owner')
         ->group(function () {
 
+            Route::get('/dashboard', [OwnerDashboardController::class, 'summary']);
+
             Route::patch('/update_status/{id}', [KostController::class, 'updateRent']);
             Route::get('/view-reservation', [KostController::class, 'viewReservarsiAll']);
 
@@ -213,7 +217,9 @@ $registerApiRoutes = static function (): void {
         ->prefix('tenant')
         ->group(function () {
 
-
+            // Dashboard & Rent Extension
+            Route::get('/dashboard', [TenantDashboardController::class, 'summary']);
+            Route::post('/rent/extend', [TenantDashboardController::class, 'perpanjangSewa']);
 
             Route::post('/rent/{id}',[KostController::class, 'rent']);
 

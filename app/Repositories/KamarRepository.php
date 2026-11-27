@@ -224,6 +224,7 @@ class KamarRepository extends BaseRepository implements KamarRepositoryInterface
     protected function applyFilters(Builder $query, array $filters): void
     {
         $query->when($filters['kost_id'] ?? null, fn (Builder $q, string $kostId) => $q->where('kost_id', $kostId))
+            ->when($filters['lantai'] ?? null, fn (Builder $q, string $lantai) => $q->where('lantai', 'LIKE', "%{$lantai}%"))
             ->when($filters['tipe_kamar'] ?? null, fn (Builder $q, string $tipe) => $q->where('tipe_kamar', 'LIKE', "%{$tipe}%"))
             ->when($filters['status_kamar'] ?? null, fn (Builder $q, string $status) => $q->where('status_kamar', $status))
             ->when($filters['harga_min'] ?? null, fn (Builder $q, mixed $min) => $q->where('harga_sewa_per_bulan', '>=', (int) $min))

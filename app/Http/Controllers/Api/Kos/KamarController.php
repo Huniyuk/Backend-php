@@ -23,6 +23,7 @@ class KamarController extends Controller
         $filters = $request->only([
             'kost_id',
             'tipe_kamar',
+            'lantai',
             'status_kamar',
             'harga_min',
             'harga_max',
@@ -44,6 +45,7 @@ class KamarController extends Controller
     {
         $filters = $request->only([
             'tipe_kamar',
+            'lantai',
             'status_kamar',
             'harga_min',
             'harga_max',
@@ -66,6 +68,7 @@ class KamarController extends Controller
         $filters = $request->only([
             'kost_id',
             'tipe_kamar',
+            'lantai',
             'status_kamar',
             'harga_min',
             'harga_max',
