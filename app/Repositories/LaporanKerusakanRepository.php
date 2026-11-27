@@ -24,7 +24,7 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
     {
         $perPage = min(max($perPage, 1), 100);
         $query = $this->model->newQuery()
-            ->with(['files', 'kost'])
+            ->with(['files', 'kost', 'kamar'])
             ->where('user_id', $userId);
 
         $this->applyFilters($query, $filters);
@@ -36,7 +36,7 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
     {
         $perPage = min(max($perPage, 1), 100);
         $query = $this->model->newQuery()
-            ->with(['files', 'kost', 'user'])
+            ->with(['files', 'kost', 'kamar', 'user'])
             ->whereHas('kost', fn (Builder $q) => $q->where('user_id', $ownerId));
 
         $this->applyFilters($query, $filters);
@@ -47,7 +47,7 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
     public function getAllLaporan(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $perPage = min(max($perPage, 1), 100);
-        $query = $this->model->newQuery()->with(['files', 'kost', 'user']);
+        $query = $this->model->newQuery()->with(['files', 'kost', 'kamar', 'user']);
 
         $this->applyFilters($query, $filters);
 
@@ -85,7 +85,7 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
             ->get();
     }
 
-    public function findById(string $id, array $relations = ['files', 'kost', 'user']): ?Model
+    public function findById(string $id, array $relations = ['files', 'kost', 'kamar', 'user']): ?Model
     {
         return parent::findById($id, $relations);
     }
@@ -95,7 +95,7 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
         $record = $target instanceof Model ? $target : $this->findOrFail($target);
         $record->update($data);
 
-        return $record->fresh(['files', 'kost', 'user']);
+        return $record->fresh(['files', 'kost', 'kamar', 'user']);
     }
 
     public function addFiles(LaporanKerusakan $laporan, array $filesData): void

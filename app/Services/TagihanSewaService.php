@@ -123,6 +123,25 @@ class TagihanSewaService implements TagihanSewaServiceInterface
             throw new AccessDeniedHttpException('Anda bukan pemilik dari kost ini.');
         }
 
+        if (!empty($data['kamar_id'])) {
+            $kost = $this->kostRepository->findOrFail($kostId);
+            $kamar = $kost->kamars()->where('kamar_id', $data['kamar_id'])->first();
+
+            if (!$kamar) {
+                throw new UnprocessableEntityHttpException('Kamar yang dipilih tidak dimiliki oleh kost ini.');
+            }
+
+            $data['kamar_nomor'] ??= $kamar->nomor_kamar ?: $kamar->nama_kamar;
+
+            if (!isset($data['biaya_sewa'])) {
+                $ringkasan = $kamar->hitungHargaSewaPerBulan();
+                $data['biaya_sewa'] = $ringkasan['sewa_per_bulan'];
+                $data['biaya_listrik_air'] ??= $kamar->biaya_listrik_air;
+                $data['biaya_kebersihan_keamanan'] ??= $kamar->biaya_kebersihan_keamanan;
+                $data['diskon'] ??= $ringkasan['hemat_per_bulan'];
+            }
+        }
+
         $subtotal = ($data['biaya_sewa'] ?? 0)
             + ($data['biaya_listrik_air'] ?? 0)
             + ($data['biaya_kebersihan_keamanan'] ?? 0);
@@ -133,7 +152,7 @@ class TagihanSewaService implements TagihanSewaServiceInterface
 
         /** @var TagihanSewa $tagihan */
         $tagihan = DB::transaction(fn () => $this->tagihanRepository->create($data));
-        $tagihan->load(['kost.user', 'user']);
+        $tagihan->load(['kost.user', 'kamar', 'user']);
 
         TagihanSewaCreated::dispatch($tagihan, $owner);
 
@@ -177,6 +196,7 @@ class TagihanSewaService implements TagihanSewaServiceInterface
             $tagihanBaru = DB::transaction(fn () => $this->tagihanRepository->create([
                 'user_id'                   => $tagihan->user_id,
                 'kost_id'                   => $tagihan->kost_id,
+                'kamar_id'                  => $tagihan->kamar_id,
                 'kamar_nomor'               => $tagihan->kamar_nomor,
                 'periode_sewa_mulai'        => $nextPeriodeMulai->toDateString(),
                 'periode_sewa_selesai'      => $nextPeriodeSelesai->toDateString(),

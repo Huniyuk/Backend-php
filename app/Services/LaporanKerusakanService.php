@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\StatusLaporanKerusakan;
 use App\Events\LaporanKerusakanCreated;
 use App\Events\LaporanKerusakanStatusUpdated;
+use App\Models\Kamar;
 use App\Models\LaporanKerusakan;
 use App\Models\User;
 use App\Repositories\Interfaces\LaporanKerusakanRepositoryInterface;
@@ -67,6 +68,10 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
                 $data['kontak_pelapor'] = $user->phone_number;
             }
 
+            if (!empty($data['kamar_id'])) {
+                $data['kamar_nomor'] = $this->resolveKamarNomor($data['kamar_id'], $data['kost_id'], $data['kamar_nomor'] ?? null);
+            }
+
             /** @var LaporanKerusakan $laporan */
             $laporan = $this->laporanRepository->create($data);
 
@@ -75,7 +80,7 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
                 $this->laporanRepository->addFiles($laporan, $filesData);
             }
 
-            return $laporan->fresh(['files', 'kost.user', 'user']);
+            return $laporan->fresh(['files', 'kost.user', 'kamar', 'user']);
         });
 
         if (!$isDraft) {
@@ -106,6 +111,15 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
             }
             unset($data['is_draft']);
 
+            if (!empty($data['kamar_id'])) {
+                $targetKostId = $data['kost_id'] ?? $laporan->kost_id;
+                $data['kamar_nomor'] = $this->resolveKamarNomor(
+                    $data['kamar_id'],
+                    $targetKostId,
+                    $data['kamar_nomor'] ?? $laporan->kamar_nomor
+                );
+            }
+
             /** @var LaporanKerusakan $updated */
             $updated = $this->laporanRepository->update($laporan, $data);
 
@@ -114,8 +128,22 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
                 $this->laporanRepository->addFiles($updated, $filesData);
             }
 
-            return $updated->fresh(['files', 'kost', 'user']);
+            return $updated->fresh(['files', 'kost', 'kamar', 'user']);
         });
+    }
+
+    protected function resolveKamarNomor(string $kamarId, string $kostId, ?string $currentNomor): ?string
+    {
+        $kamar = Kamar::query()
+            ->where('kamar_id', $kamarId)
+            ->where('kost_id', $kostId)
+            ->first();
+
+        if (!$kamar) {
+            throw new UnprocessableEntityHttpException('Kamar yang dipilih tidak ditemukan pada kost ini.');
+        }
+
+        return $currentNomor ?: ($kamar->nomor_kamar ?: $kamar->nama_kamar);
     }
 
     public function deleteDraft(string $id, User $currentUser): bool

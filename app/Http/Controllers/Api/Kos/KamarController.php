@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Http\Controllers\Api\Kos;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Kamar\FilterKamarRequest;
+use App\Http\Requests\Kamar\StoreKamarRequest;
+use App\Http\Requests\Kamar\UpdateKamarRequest;
+use App\Http\Resources\DetailKamarResource;
+use App\Http\Resources\KamarResource;
+use App\Services\Contracts\KamarServiceInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class KamarController extends Controller
+{
+    public function __construct(
+        protected KamarServiceInterface $kamarService
+    ) {}
+
+    public function index(FilterKamarRequest $request): JsonResponse
+    {
+        $filters = $request->only([
+            'kost_id',
+            'tipe_kamar',
+            'status_kamar',
+            'harga_min',
+            'harga_max',
+            'kapasitas_min',
+            'fasilitas',
+            'search',
+        ]);
+        $perPage = (int) ($request->validated('per_page') ?? 15);
+        $kamars = $this->kamarService->lihatSemua($filters, $perPage);
+
+        return $this->paginatedResponse(
+            $kamars,
+            KamarResource::collection($kamars),
+            'Daftar kamar berhasil dimuat.'
+        );
+    }
+
+    public function indexByKost(FilterKamarRequest $request, string $kostId): JsonResponse
+    {
+        $filters = $request->only([
+            'tipe_kamar',
+            'status_kamar',
+            'harga_min',
+            'harga_max',
+            'kapasitas_min',
+            'fasilitas',
+            'search',
+        ]);
+        $perPage = (int) ($request->validated('per_page') ?? 15);
+        $kamars = $this->kamarService->lihatByKost($kostId, $filters, $perPage);
+
+        return $this->paginatedResponse(
+            $kamars,
+            KamarResource::collection($kamars),
+            'Daftar kamar kost berhasil dimuat.'
+        );
+    }
+
+    public function ownerIndex(FilterKamarRequest $request): JsonResponse
+    {
+        $filters = $request->only([
+            'kost_id',
+            'tipe_kamar',
+            'status_kamar',
+            'harga_min',
+            'harga_max',
+            'kapasitas_min',
+            'fasilitas',
+            'search',
+        ]);
+        $perPage = (int) ($request->validated('per_page') ?? 15);
+        $kamars = $this->kamarService->lihatByOwner($request->user(), $filters, $perPage);
+
+        return $this->paginatedResponse(
+            $kamars,
+            KamarResource::collection($kamars),
+            'Daftar kamar milik owner berhasil dimuat.'
+        );
+    }
+
+    public function store(StoreKamarRequest $request, string $kostId): JsonResponse
+    {
+        $kamar = $this->kamarService->tambahKamar(
+            $request->user(),
+            $kostId,
+            $request->validated(),
+            $this->extractUploadedFiles($request)
+        );
+
+        return $this->successResponse(
+            new DetailKamarResource($kamar),
+            'Kamar berhasil ditambahkan.',
+            201
+        );
+    }
+
+    public function show(string $id): JsonResponse
+    {
+        $kamar = $this->kamarService->lihatDetail($id);
+
+        return $this->successResponse(
+            new DetailKamarResource($kamar),
+            'Detail kamar berhasil ditampilkan.'
+        );
+    }
+
+    public function update(UpdateKamarRequest $request, string $id): JsonResponse
+    {
+        $kamar = $this->kamarService->ubahKamar(
+            $request->user(),
+            $id,
+            $request->validated(),
+            $this->extractUploadedFiles($request)
+        );
+
+        return $this->successResponse(
+            new DetailKamarResource($kamar),
+            'Data kamar berhasil diperbarui.'
+        );
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $this->kamarService->hapusKamar($request->user(), $id);
+
+        return $this->successResponse(null, 'Data kamar berhasil dihapus.', 200, [], false);
+    }
+
+    protected function extractUploadedFiles(Request $request): array
+    {
+        $media = $request->file('media', []);
+        $fotoKamar = $request->file('foto_kamar', []);
+
+        $merged = array_merge(
+            is_array($media) ? $media : [$media],
+            is_array($fotoKamar) ? $fotoKamar : [$fotoKamar]
+        );
+
+        return array_values(array_filter($merged));
+    }
+}

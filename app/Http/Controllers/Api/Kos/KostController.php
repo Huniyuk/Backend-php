@@ -5,24 +5,32 @@ namespace App\Http\Controllers\Api\Kos;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FilterKostRequest;
 use App\Http\Requests\KostRequest;
+use App\Http\Requests\RentKostRequest;
+use App\Http\Requests\UpdateStatus;
+use App\Http\Requests\VerifikasiRequest;
 use App\Http\Resources\DetailkostResource;
 use App\Http\Resources\KostResource;
+use App\Http\Resources\KostUserResource;
+use App\Http\Resources\ReservarsiResource;
 use App\Services\Contracts\KostServiceInterface;
+use App\Services\Contracts\ReservasiServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Helpers\ResponseHandler;
-use App\Http\Requests\RentKostRequest;
-use Throwable;
 
 class KostController extends Controller
 {
     public function __construct(
-        protected KostServiceInterface $kostService
+        protected KostServiceInterface $kostService,
+        protected ReservasiServiceInterface $reservasiService
     ) {}
 
     public function store(KostRequest $request): JsonResponse
     {
-        $kost = $this->kostService->tambahKost($request->user(), $request->validated());
+        $kost = $this->kostService->tambahKost(
+            $request->user(),
+            $request->validated(),
+            $this->extractUploadedMedia($request)
+        );
 
         return $this->successResponse(new KostResource($kost), 'Kost berhasil ditambahkan.', 201);
     }
@@ -72,7 +80,11 @@ class KostController extends Controller
 
     public function update(KostRequest $request): JsonResponse
     {
-        $kost = $this->kostService->ubahKost($request->user(), $request->validated());
+        $kost = $this->kostService->ubahKost(
+            $request->user(),
+            $request->validated(),
+            $this->extractUploadedMedia($request)
+        );
 
         return $this->successResponse(new KostResource($kost), 'Berhasil mengubah kost.');
     }
@@ -99,34 +111,61 @@ class KostController extends Controller
         );
     }
 
-    
-    public function rent($id,RentKostRequest $requestKost) {
+    public function updateStatus(string $id, VerifikasiRequest $request): JsonResponse
+    {
+        $kost = $this->kostService->ubahKost($request->user(), [
+            'kost_id'           => $id,
+            'status_verifikasi' => $request->validated('status'),
+            'catatan_admin'     => $request->input('catatan_admin'),
+        ]);
 
-        try {
+        return $this->successResponse(new KostResource($kost), 'Status verifikasi kost berhasil diperbarui.');
+    }
 
-            $data_user = $requestKost->user()->id;
+    public function rent(string $id, RentKostRequest $request): JsonResponse
+    {
+        $sewa = $this->reservasiService->ajukanSewa($request->user(), $id, $request->validated());
 
-            $data_kost = $this->kostService->sewa_kost($id,$data_user,$requestKost->validated());
+        return $this->successResponse(new KostUserResource($sewa), 'Pengajuan sewa kost berhasil dikirim.', 201);
+    }
 
+    public function updateRent(string $id, UpdateStatus $request): JsonResponse
+    {
+        $sewa = $this->reservasiService->ubahStatusReservasi($request->user(), $id, $request->validated());
 
-            return ResponseHandler::success(
+        return $this->successResponse(new KostUserResource($sewa), 'Status sewa kost berhasil diubah.');
+    }
 
-                'kost berhasil disewa',
-                $data_kost
+    public function viewReservarsiAll(Request $request): JsonResponse
+    {
+        $filters = $request->only(['status', 'status_pembayaran', 'kost_id']);
+        $perPage = (int) $request->query('per_page', 15);
+        $reservasi = $this->reservasiService->lihatReservasiOwner($request->user(), $filters, $perPage);
 
-            );
+        return $this->paginatedResponse(
+            $reservasi,
+            ReservarsiResource::collection($reservasi),
+            'Daftar reservasi kost berhasil dimuat.'
+        );
+    }
 
+    public function filterReservarsi(Request $request): JsonResponse
+    {
+        $filters = $request->only(['status', 'status_pembayaran', 'kost_id']);
+        $perPage = (int) $request->query('per_page', 15);
+        $reservasi = $this->reservasiService->lihatReservasiOwner($request->user(), $filters, $perPage);
 
-        }catch (Throwable $e) {
+        return $this->paginatedResponse(
+            $reservasi,
+            ReservarsiResource::collection($reservasi),
+            'Daftar reservasi kost berhasil difilter.'
+        );
+    }
 
+    protected function extractUploadedMedia(Request $request): array
+    {
+        $media = $request->file('media', []);
 
-            return ResponseHandler::error(
-
-                'kost gagal disewa'
-
-            );
-
-        }
-
+        return is_array($media) ? array_values(array_filter($media)) : ($media ? [$media] : []);
     }
 }

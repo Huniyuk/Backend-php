@@ -16,7 +16,15 @@ class TagihanSewaResource extends JsonResource
             'id'            => $this->id,
             'nomor_tagihan' => $this->nomor_tagihan,
             'nomor_invoice' => $this->nomor_invoice,
+            'kamar_id'      => $this->kamar_id,
             'kamar_nomor'   => $this->kamar_nomor,
+            'kamar'         => $this->when($this->relationLoaded('kamar') && $this->kamar, fn () => [
+                'id'                   => $this->kamar->kamar_id,
+                'nama_kamar'           => $this->kamar->nama_kamar,
+                'nomor_kamar'          => $this->kamar->nomor_kamar,
+                'tipe_kamar'           => $this->kamar->tipe_kamar,
+                'harga_sewa_per_bulan' => $this->kamar->harga_sewa_per_bulan,
+            ]),
             'kost'          => $this->when($this->relationLoaded('kost') && $this->kost, fn () => [
                 'kost_id'   => $this->kost->kost_id,
                 'nama_kost' => $this->kost->nama_kost,

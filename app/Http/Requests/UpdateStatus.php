@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateStatus extends FormRequest
 {
@@ -23,10 +24,8 @@ class UpdateStatus extends FormRequest
     public function rules(): array
     {
         return [
-
-            'status' => 'required',
-            'alasan_penolakan' => 'required'
-            //
+            'status'           => ['required', 'string', Rule::in(['pending', 'disetujui', 'ditolak'])],
+            'alasan_penolakan' => ['required_if:status,ditolak', 'nullable', 'string', 'max:500'],
         ];
     }
 }
