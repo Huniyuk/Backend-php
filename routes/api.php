@@ -1,6 +1,7 @@
 
 <?php
 
+use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Billing\MidtransWebhookController;
@@ -65,6 +66,13 @@ $registerApiRoutes = static function (): void {
     Route::middleware(['auth:sanctum', 'role:admin'])
         ->prefix('admin')
         ->group(function () {
+
+            // Dashboard Summary
+            Route::prefix('dashboard')->group(function () {
+                Route::get('/', [AdminDashboardController::class, 'summary']);
+                Route::get('/summary', [AdminDashboardController::class, 'summary']);
+                Route::get('/stats', [AdminDashboardController::class, 'summary']);
+            });
 
             // Kost Management
             Route::patch('/verification-kost/{id}', [KostController::class, 'updateStatus']);

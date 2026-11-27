@@ -77,16 +77,34 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
             ->whereHas('roles', fn ($q) => $q->where('name', RoleName::ADMIN->value))
             ->count();
 
+        $startOfMonth = now()->startOfMonth();
+        $akunBaruBulanIni = $this->model->newQuery()
+            ->where('created_at', '>=', $startOfMonth)
+            ->count();
+        $totalAkhirBulanLalu = $this->model->newQuery()
+            ->where('created_at', '<', $startOfMonth)
+            ->count();
+
+        $pertumbuhanPersen = $totalAkhirBulanLalu > 0
+            ? round(($akunBaruBulanIni / $totalAkhirBulanLalu) * 100, 1)
+            : ($akunBaruBulanIni > 0 ? 100.0 : 0.0);
+
+        $pertumbuhanLabel = ($pertumbuhanPersen > 0 ? "+{$pertumbuhanPersen}%" : "{$pertumbuhanPersen}%") . ' bln ini';
+
         return [
-            'penyewa_aktif'  => $penyewaCount,
-            'pemilik_owner'  => $ownerCount,
-            'total_admin'    => $adminCount,
-            'total_akun'     => $totalAkun,
+            'penyewa_aktif'                => $penyewaCount,
+            'pemilik_owner'                => $ownerCount,
+            'total_admin'                  => $adminCount,
+            'total_akun'                   => $totalAkun,
             // Alias ramah frontend
-            'penghuni_kos'   => $penyewaCount,
-            'owner_kos'      => $ownerCount,
-            'admin'          => $adminCount,
-            'total_pengguna' => $totalAkun,
+            'penghuni_kos'                 => $penyewaCount,
+            'owner_kos'                    => $ownerCount,
+            'admin'                        => $adminCount,
+            'total_pengguna'               => $totalAkun,
+            'pertumbuhan_persen_bulan_ini' => $pertumbuhanPersen,
+            'pertumbuhan_label'            => $pertumbuhanLabel,
+            'akun_baru_bulan_ini'          => $akunBaruBulanIni,
+            'total_akhir_bulan_lalu'       => $totalAkhirBulanLalu,
         ];
     }
 

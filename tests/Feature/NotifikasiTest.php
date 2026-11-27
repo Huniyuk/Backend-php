@@ -6,6 +6,7 @@ use App\Enums\KategoriNotifikasi;
 use App\Enums\RoleName;
 use App\Enums\TipeBadgeNotifikasi;
 use App\Models\Kost;
+use App\Models\KostUser;
 use App\Models\Notifikasi;
 use App\Models\Role;
 use App\Models\TagihanSewa;
@@ -559,6 +560,16 @@ class NotifikasiTest extends TestCase
 
     public function test_owner_mendapat_notifikasi_saat_laporan_kerusakan_baru_masuk(): void
     {
+        KostUser::create([
+            'user_id'        => $this->penghuni->id,
+            'kost_id'        => $this->kost->kost_id,
+            'tanggal_masuk'  => now()->toDateString(),
+            'durasi_bulan'   => 1,
+            'tanggal_keluar' => now()->addMonth()->toDateString(),
+            'total_harga'    => 1850000,
+            'status'         => 'disetujui',
+        ]);
+
         $response = $this->actingAs($this->penghuni)
             ->postJson('/api/tenant/damage-reports', [
                 'kost_id'        => $this->kost->kost_id,

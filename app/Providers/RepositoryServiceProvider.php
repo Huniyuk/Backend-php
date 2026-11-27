@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Repositories\AuthRepository;
+use App\Repositories\AdminDashboardRepository;
 use App\Repositories\FasilitasRepository;
 use App\Repositories\InformasiRepository;
+use App\Repositories\Interfaces\AdminDashboardRepositoryInterface;
 use App\Repositories\Interfaces\AuthRepositoryInterface;
 use App\Repositories\Interfaces\FasilitasRepositoryInterface;
 use App\Repositories\Interfaces\InformasiRepositoryInterface;
@@ -24,8 +26,10 @@ use App\Repositories\NotifikasiRepository;
 use App\Repositories\TagihanSewaRepository;
 use App\Repositories\UlasanRepository;
 use App\Repositories\UserManagementRepository;
+use App\Services\Admin\AdminDashboardService;
 use App\Services\Admin\UserManagementService;
 use App\Services\Auth\AuthService;
+use App\Services\Contracts\Admin\AdminDashboardServiceInterface;
 use App\Services\Contracts\Admin\UserManagementServiceInterface;
 use App\Services\Contracts\Auth\AuthServiceInterface;
 use App\Services\Contracts\FasilitasServiceInterface;
@@ -63,6 +67,7 @@ class RepositoryServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Repository Bindings
+        $this->app->bind(AdminDashboardRepositoryInterface::class, AdminDashboardRepository::class);
         $this->app->bind(AuthRepositoryInterface::class, AuthRepository::class);
         $this->app->bind(UserManagementRepositoryInterface::class, UserManagementRepository::class);
         $this->app->bind(KostRepositoryInterface::class, KostRepository::class);
@@ -76,6 +81,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(NotifikasiRepositoryInterface::class, NotifikasiRepository::class);
 
         // Service Bindings
+        $this->app->bind(AdminDashboardServiceInterface::class, AdminDashboardService::class);
         $this->app->bind(FileStorageServiceInterface::class, FileStorageService::class);
         $this->app->bind(AuthServiceInterface::class, AuthService::class);
         $this->app->bind(UserManagementServiceInterface::class, UserManagementService::class);
