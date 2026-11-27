@@ -218,4 +218,12 @@ class Kost extends Model
         );
 
     }
+
+    public function media(): HasMany
+    {
+        return $this->hasMany(KostMedia::class, 'kost_id', 'kost_id')
+            ->orderByDesc('is_utama')
+            ->orderBy('urutan')
+            ->orderBy('created_at');
+    }
 }

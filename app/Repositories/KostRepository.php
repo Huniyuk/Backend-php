@@ -30,15 +30,15 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
 
     public function paginateAll(int $perPage = 15): LengthAwarePaginator
     {
-        return $this->paginate($perPage, ['kategori', 'fasilitas', 'user']);
+        return $this->paginate($perPage, ['kategori', 'fasilitas', 'user', 'media']);
     }
 
-    public function findById(string $id, array $relations = ['kategori', 'fasilitas', 'user']): ?Model
+    public function findById(string $id, array $relations = ['kategori', 'fasilitas', 'user', 'media']): ?Model
     {
         return parent::findById($id, $relations);
     }
 
-    public function findOrFail(string $id, array $relations = ['kategori', 'fasilitas', 'user']): Model
+    public function findOrFail(string $id, array $relations = ['kategori', 'fasilitas', 'user', 'media']): Model
     {
         return parent::findOrFail($id, $relations);
     }
@@ -90,7 +90,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
             ]);
         }
 
-        return $kost->fresh(['kategori', 'fasilitas', 'user']);
+        return $kost->fresh(['kategori', 'fasilitas', 'user', 'media']);
     }
 
     public function updateKost(string $id, array $data): Kost
@@ -117,7 +117,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         /** @var Kost $updated */
         $updated = $this->update($id, $updateData);
 
-        return $updated->fresh(['kategori', 'fasilitas', 'user']);
+        return $updated->fresh(['kategori', 'fasilitas', 'user', 'media']);
     }
 
     public function filter(array $filters, int $perPage = 10): LengthAwarePaginator
@@ -142,5 +142,53 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
             ->where('kost_id', $kostId)
             ->where('user_id', $userId)
             ->exists();
+    }
+
+    public function addMedia(Kost $kost, array $filesData): void
+    {
+        $hasUtama = $kost->media()->where('is_utama', true)->exists();
+
+        foreach ($filesData as $index => $fileData) {
+            $tipeMedia = $fileData['tipe_media'] ?? (str_starts_with($fileData['file_type'] ?? '', 'video/') ? 'video' : 'foto');
+            $isUtama = false;
+            if (!$hasUtama && $index === 0 && $tipeMedia === 'foto') {
+                $isUtama = true;
+                $hasUtama = true;
+            }
+
+            $kost->media()->create([
+                'file_path'  => $fileData['file_path'],
+                'file_name'  => $fileData['file_name'],
+                'file_type'  => $fileData['file_type'] ?? null,
+                'tipe_media' => $tipeMedia,
+                'file_size'  => $fileData['file_size'] ?? 0,
+                'is_utama'   => $fileData['is_utama'] ?? $isUtama,
+                'urutan'     => $fileData['urutan'] ?? $index,
+            ]);
+        }
+    }
+
+    public function deleteMedia(Kost $kost, array $mediaIds): array
+    {
+        $mediaRecords = $kost->media()->whereIn('id', $mediaIds)->get();
+        $pathsToDelete = [];
+
+        foreach ($mediaRecords as $media) {
+            $pathsToDelete[] = $media->file_path;
+            $media->delete();
+        }
+
+        return $pathsToDelete;
+    }
+
+    public function setMediaUtama(Kost $kost, string $mediaId): void
+    {
+        $kost->media()->update(['is_utama' => false]);
+        $kost->media()->where('id', $mediaId)->update(['is_utama' => true]);
+
+        $utama = $kost->media()->where('id', $mediaId)->first();
+        if ($utama) {
+            $kost->update(['foto_kost' => $utama->file_path]);
+        }
     }
 }
