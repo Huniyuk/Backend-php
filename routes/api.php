@@ -65,8 +65,6 @@ $registerApiRoutes = static function (): void {
         ->prefix('admin')
         ->group(function () {
 
-            Route::patch('/update_status/{id}', [KostController::class, 'updateRent']);
-
             // Kost Management
             Route::patch('/verification-kost/{id}', [KostController::class, 'updateStatus']);
 
@@ -127,6 +125,11 @@ $registerApiRoutes = static function (): void {
     Route::middleware(['auth:sanctum', 'role:owner_kos'])
         ->prefix('owner')
         ->group(function () {
+
+            Route::patch('/update_status/{id}', [KostController::class, 'updateRent']);
+            Route::get('/view-reservation', [KostController::class, 'viewReservarsiAll']);
+
+            Route::get('/filter-reservation', [KostController::class, 'filterReservarsi']);
 
             // Kost Management
             Route::post('/add-kost', [KostController::class, 'store']);

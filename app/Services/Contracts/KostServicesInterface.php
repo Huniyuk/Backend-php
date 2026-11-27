@@ -22,6 +22,10 @@
 
         public function ubah_status($kost_id, array $data);
 
+        public function lihat_reservarsi();
+
+        public function filter_reservarsi(array $data);
+
     }
 
 

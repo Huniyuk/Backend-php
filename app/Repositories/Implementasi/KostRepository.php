@@ -236,7 +236,30 @@
 
 
         }
- 
+
+        public function viewReservasi() {
+
+            
+            return KostUser::with(['user', 'kost'])->get();
+
+
+        }
+
+        public function filterReservarsi(array $data) {
+
+
+        return KostUser::query()
+
+        ->when($data['status'] ?? null, function ($query,$status) {
+
+                $query->where('status', 'LIKE',"%{$status}%");
+            })
+
+            ->get();
+
+        }
+
+
 
     }
 
