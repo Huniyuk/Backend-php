@@ -123,7 +123,18 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
         }
 
         if (!empty($filters['kategori'])) {
-            $query->where('kategori', $filters['kategori']);
+            $kategoris = is_array($filters['kategori'])
+                ? $filters['kategori']
+                : array_filter(array_map('trim', explode(',', (string) $filters['kategori'])));
+
+            if (!empty($kategoris)) {
+                $query->where(function (Builder $q) use ($kategoris) {
+                    foreach ($kategoris as $kat) {
+                        $q->orWhere('kategori', 'like', "%\"{$kat}\"%")
+                            ->orWhere('kategori', $kat);
+                    }
+                });
+            }
         }
 
         if (!empty($filters['search'])) {

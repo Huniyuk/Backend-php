@@ -41,7 +41,10 @@ class LaporanKerusakanController extends Controller
             $paginator,
             LaporanKerusakanResource::collection($paginator),
             'Daftar laporan kerusakan berhasil dimuat.',
-            ['counters' => $result['counters']]
+            [
+                'counters'   => $result['counters'],
+                'kost_aktif' => $result['kost_aktif'],
+            ]
         );
     }
 
@@ -53,7 +56,10 @@ class LaporanKerusakanController extends Controller
             LaporanKerusakanResource::collection($result['recent_laporan']),
             'Ringkasan laporan kerusakan dashboard berhasil dimuat.',
             200,
-            ['counters' => $result['counters']]
+            [
+                'counters'   => $result['counters'],
+                'kost_aktif' => $result['kost_aktif'],
+            ]
         );
     }
 

@@ -6,7 +6,9 @@ use App\Enums\KategoriKerusakan;
 use App\Enums\PrioritasLaporanKerusakan;
 use App\Enums\RoleName;
 use App\Enums\StatusLaporanKerusakan;
+use App\Models\Kamar;
 use App\Models\Kost;
+use App\Models\KostUser;
 use App\Models\LaporanKerusakan;
 use App\Models\Role;
 use App\Models\User;
@@ -23,6 +25,7 @@ class LaporanKerusakanTest extends TestCase
     protected User $owner;
     protected User $penghuni;
     protected Kost $kost;
+    protected Kamar $kamar;
 
     protected function setUp(): void
     {
@@ -49,6 +52,27 @@ class LaporanKerusakanTest extends TestCase
             'status_kamar' => 'tersedia',
             'user_id'      => $this->owner->id,
         ]);
+
+        $this->kamar = Kamar::create([
+            'kost_id'              => $this->kost->kost_id,
+            'nama_kamar'           => 'Kamar Deluxe 204',
+            'nomor_kamar'          => '204',
+            'harga_sewa_per_bulan' => 1500000,
+            'jumlah_unit'          => 5,
+            'sisa_unit'            => 5,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        KostUser::create([
+            'user_id'        => $this->penghuni->id,
+            'kost_id'        => $this->kost->kost_id,
+            'kamar_id'       => $this->kamar->kamar_id,
+            'tanggal_masuk'  => now()->toDateString(),
+            'durasi_bulan'   => 1,
+            'tanggal_keluar' => now()->addMonth()->toDateString(),
+            'total_harga'    => 1500000,
+            'status'         => 'disetujui',
+        ]);
     }
 
     public function test_penghuni_can_create_laporan_kerusakan_with_proof_files(): void
@@ -59,11 +83,12 @@ class LaporanKerusakanTest extends TestCase
         $file2 = UploadedFile::fake()->create('bukti2.mp4', 1024, 'video/mp4');
 
         $payload = [
-            'kost_id'        => $this->kost->kost_id,
-            'kamar_nomor'    => 'Kamar 204 (Lantai 2)',
-            'kategori'       => KategoriKerusakan::AC_PENDINGIN->value,
-            'judul'          => 'AC Tidak Dingin & Meneteskan Air',
-            'deskripsi'      => 'Hembusan AC tidak dingin hanya keluar angin biasa dan terdapat tetesan air di unit indoor.',
+            'kategori'       => [
+                KategoriKerusakan::AC_PENDINGIN->value,
+                KategoriKerusakan::KELISTRIKAN_LAMPU->value,
+            ],
+            'judul'          => 'AC Tidak Dingin & Lampu Mati',
+            'deskripsi'      => 'Hembusan AC tidak dingin dan lampu kamar sering berkedip.',
             'prioritas'      => PrioritasLaporanKerusakan::TINGGI->value,
             'kontak_pelapor' => '081234567890',
             'bukti_files'    => [$file1, $file2],
@@ -77,13 +102,20 @@ class LaporanKerusakanTest extends TestCase
                 'success' => true,
                 'message' => 'Laporan kerusakan berhasil dikirim.',
                 'data'    => [
-                    'kategori'       => KategoriKerusakan::AC_PENDINGIN->value,
-                    'judul'          => 'AC Tidak Dingin & Meneteskan Air',
+                    'kategori'       => [
+                        KategoriKerusakan::AC_PENDINGIN->value,
+                        KategoriKerusakan::KELISTRIKAN_LAMPU->value,
+                    ],
+                    'judul'          => 'AC Tidak Dingin & Lampu Mati',
                     'status'         => StatusLaporanKerusakan::MENUNGGU->value,
                     'prioritas'      => PrioritasLaporanKerusakan::TINGGI->value,
-                    'kamar_nomor'    => 'Kamar 204 (Lantai 2)',
+                    'kamar_id'       => $this->kamar->kamar_id,
+                    'kamar_nomor'    => '204',
                     'kontak_pelapor' => '081234567890',
                     'bukti_count'    => 2,
+                    'kost'           => [
+                        'kost_id' => $this->kost->kost_id,
+                    ],
                 ],
             ]);
 
@@ -459,13 +491,55 @@ class LaporanKerusakanTest extends TestCase
     {
         $response = $this->actingAs($this->penghuni, 'sanctum')
             ->postJson('/api/tenant/damage-reports', [
-                'kategori'  => 'kategori_palsu',
+                'kategori'  => ['kategori_palsu'],
                 'judul'     => '',
                 'deskripsi' => '',
             ]);
 
         $response->assertStatus(422)
             ->assertJson(['success' => false])
-            ->assertJsonValidationErrors(['kost_id', 'kategori', 'judul', 'deskripsi']);
+            ->assertJsonValidationErrors(['kategori.0', 'judul', 'deskripsi']);
+    }
+
+    public function test_penghuni_without_active_kost_cannot_access_or_create_laporan(): void
+    {
+        $penghuniTanpaKos = User::factory()->create();
+        $penghuniTanpaKos->assignRole(RoleName::PENGHUNI_KOS);
+
+        $this->actingAs($penghuniTanpaKos, 'sanctum')
+            ->getJson('/api/tenant/damage-reports')
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
+
+        $this->actingAs($penghuniTanpaKos, 'sanctum')
+            ->getJson('/api/tenant/damage-reports/dashboard-summary')
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
+
+        $this->actingAs($penghuniTanpaKos, 'sanctum')
+            ->postJson('/api/tenant/damage-reports', [
+                'kategori'  => [KategoriKerusakan::AC_PENDINGIN->value],
+                'judul'     => 'AC Rusak',
+                'deskripsi' => 'Tidak bisa dingin',
+            ])
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
+
+        // Penghuni dengan status sewa masih pending juga belum punya akses
+        KostUser::create([
+            'user_id'        => $penghuniTanpaKos->id,
+            'kost_id'        => $this->kost->kost_id,
+            'kamar_id'       => $this->kamar->kamar_id,
+            'tanggal_masuk'  => now()->toDateString(),
+            'durasi_bulan'   => 1,
+            'tanggal_keluar' => now()->addMonth()->toDateString(),
+            'total_harga'    => 1500000,
+            'status'         => 'pending',
+        ]);
+
+        $this->actingAs($penghuniTanpaKos, 'sanctum')
+            ->getJson('/api/tenant/damage-reports')
+            ->assertStatus(403)
+            ->assertJson(['success' => false]);
     }
 }
