@@ -206,6 +206,4 @@ class KostService implements KostServiceInterface
     {
         return $this->kostRepository->filter($filters, $perPage);
     }
-
-    
 }

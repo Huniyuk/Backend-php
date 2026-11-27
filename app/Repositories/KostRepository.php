@@ -2,17 +2,29 @@
 
 namespace App\Repositories;
 
+use App\Enums\StatusTagihan;
 use App\Models\FasilitasKost;
 use App\Models\KategoriKost;
 use App\Models\Kost;
+use App\Models\KostUser;
 use App\Repositories\Interfaces\FasilitasRepositoryInterface;
 use App\Repositories\Interfaces\KategoriRepositoryInterface;
 use App\Repositories\Interfaces\KostRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class KostRepository extends BaseRepository implements KostRepositoryInterface
 {
+    protected const DETAIL_RELATIONS = [
+        'kategori',
+        'fasilitas',
+        'user',
+        'media',
+        'kamars.media',
+        'kamars.fasilitas',
+    ];
+
     public function __construct(
         Kost $model,
         protected KategoriRepositoryInterface $kategoriRepository,
@@ -30,15 +42,15 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
 
     public function paginateAll(int $perPage = 15): LengthAwarePaginator
     {
-        return $this->paginate($perPage, ['kategori', 'fasilitas', 'user', 'media']);
+        return $this->paginate($perPage, self::DETAIL_RELATIONS);
     }
 
-    public function findById(string $id, array $relations = ['kategori', 'fasilitas', 'user', 'media']): ?Model
+    public function findById(string $id, array $relations = self::DETAIL_RELATIONS): ?Model
     {
         return parent::findById($id, $relations);
     }
 
-    public function findOrFail(string $id, array $relations = ['kategori', 'fasilitas', 'user', 'media']): Model
+    public function findOrFail(string $id, array $relations = self::DETAIL_RELATIONS): Model
     {
         return parent::findOrFail($id, $relations);
     }
@@ -90,7 +102,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
             ]);
         }
 
-        return $kost->fresh(['kategori', 'fasilitas', 'user', 'media']);
+        return $kost->fresh(self::DETAIL_RELATIONS);
     }
 
     public function updateKost(string $id, array $data): Kost
@@ -117,7 +129,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         /** @var Kost $updated */
         $updated = $this->update($id, $updateData);
 
-        return $updated->fresh(['kategori', 'fasilitas', 'user', 'media']);
+        return $updated->fresh(self::DETAIL_RELATIONS);
     }
 
     public function filter(array $filters, int $perPage = 10): LengthAwarePaginator
@@ -125,7 +137,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         $perPage = min(max($perPage, 1), 100);
 
         return $this->model->newQuery()
-            ->with(['kategori', 'fasilitas'])
+            ->with(self::DETAIL_RELATIONS)
             ->when($filters['harga_min'] ?? null, fn ($q, $min) => $q->where('harga', '>=', $min))
             ->when($filters['harga_max'] ?? null, fn ($q, $max) => $q->where('harga', '<=', $max))
             ->when($filters['nama_kategori'] ?? null, function ($q, $kategori) {
@@ -149,7 +161,8 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         $hasUtama = $kost->media()->where('is_utama', true)->exists();
 
         foreach ($filesData as $index => $fileData) {
-            $tipeMedia = $fileData['tipe_media'] ?? (str_starts_with($fileData['file_type'] ?? '', 'video/') ? 'video' : 'foto');
+            $tipeMedia = $fileData['tipe_media']
+                ?? (str_starts_with($fileData['file_type'] ?? '', 'video/') ? 'video' : 'foto');
             $isUtama = false;
             if (!$hasUtama && $index === 0 && $tipeMedia === 'foto') {
                 $isUtama = true;
@@ -190,5 +203,113 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         if ($utama) {
             $kost->update(['foto_kost' => $utama->file_path]);
         }
+    }
+
+    public function syncSummaryFromKamars(string $kostId): void
+    {
+        /** @var Kost|null $kost */
+        $kost = $this->model->newQuery()->where('kost_id', $kostId)->first();
+        if (!$kost) {
+            return;
+        }
+
+        $kamars = $kost->kamars()->get();
+
+        if ($kamars->isEmpty()) {
+            $kost->update([
+                'jumlah_kamar' => 0,
+                'sisa_kamar'   => 0,
+                'status_kamar' => 'Penuh',
+            ]);
+
+            return;
+        }
+
+        $jumlahKamar = (int) $kamars->sum('jumlah_unit');
+        $sisaKamar = (int) $kamars->where('status_kamar', 'tersedia')->sum('sisa_unit');
+        $hargaMulai = (int) $kamars->min('harga_sewa_per_bulan');
+
+        $payload = [
+            'jumlah_kamar' => $jumlahKamar,
+            'sisa_kamar'   => $sisaKamar,
+            'status_kamar' => $sisaKamar > 0 ? 'Tersedia' : 'Penuh',
+        ];
+
+        if ($hargaMulai > 0) {
+            $payload['harga'] = $hargaMulai;
+        }
+
+        $kost->update($payload);
+    }
+
+    public function hasActiveRentByUser(string $userId): bool
+    {
+        return KostUser::query()
+            ->where('user_id', $userId)
+            ->whereIn('status', ['pending', 'disetujui'])
+            ->exists();
+    }
+
+    public function createRent(array $data): KostUser
+    {
+        $kostUser = KostUser::query()->create($data);
+
+        return $kostUser->fresh(['user', 'kost.user', 'kamar', 'tagihan']);
+    }
+
+    public function findRentByIdOrKost(string $idOrKostId): KostUser
+    {
+        $query = KostUser::query()->with(['user', 'kost.user', 'kamar', 'tagihan']);
+
+        if (is_numeric($idOrKostId)) {
+            $query->where('id', (int) $idOrKostId);
+        } else {
+            $query->where('kost_id', $idOrKostId);
+        }
+
+        return $query->latest()->firstOrFail();
+    }
+
+    public function updateRentRecord(KostUser $kostUser, array $data): KostUser
+    {
+        $kostUser->update(array_filter(
+            $data,
+            fn (mixed $val): bool => !is_null($val)
+        ));
+
+        return $kostUser->fresh(['user', 'kost.user', 'kamar', 'tagihan']);
+    }
+
+    public function getReservasiByOwner(string $ownerId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $perPage = min(max($perPage, 1), 100);
+
+        $query = KostUser::query()
+            ->with(['user', 'kost', 'kamar', 'tagihan.transaksiTerbaru'])
+            ->whereHas('kost', fn (Builder $q) => $q->where('user_id', $ownerId));
+
+        if (!empty($filters['status']) && $filters['status'] !== 'semua') {
+            $query->where('status', 'LIKE', "%{$filters['status']}%");
+        }
+
+        if (!empty($filters['kost_id'])) {
+            $query->where('kost_id', $filters['kost_id']);
+        }
+
+        $statusPembayaran = $filters['status_pembayaran'] ?? null;
+        if (!empty($statusPembayaran) && $statusPembayaran !== 'semua') {
+            if ($statusPembayaran === 'belum_lunas') {
+                $query->where(function (Builder $q) {
+                    $q->whereNull('tagihan_id')
+                        ->orWhereHas('tagihan', fn (Builder $t) => $t->where('status', '!=', StatusTagihan::LUNAS->value));
+                });
+            } elseif ($statusPembayaran === 'belum_ditagih') {
+                $query->whereNull('tagihan_id');
+            } else {
+                $query->whereHas('tagihan', fn (Builder $t) => $t->where('status', $statusPembayaran));
+            }
+        }
+
+        return $query->latest()->paginate($perPage);
     }
 }

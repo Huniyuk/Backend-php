@@ -23,11 +23,12 @@ class RentKostRequest extends FormRequest
     public function rules(): array
     {
         return [
-
-
-            'tanggal_masuk' => 'required|date_format:d/m/Y',
-            'durasi_bulan' => 'required|integer'
-            //
+            'kamar_id'        => ['nullable', 'uuid', 'exists:kamar,kamar_id'],
+            'tanggal_masuk'   => ['required', 'date_format:d/m/Y'],
+            'durasi_bulan'    => ['required', 'integer', 'min:1'],
+            'jumlah_penghuni' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'nama_penghuni'   => ['nullable', 'array'],
+            'nama_penghuni.*' => ['string', 'max:120'],
         ];
     }
 

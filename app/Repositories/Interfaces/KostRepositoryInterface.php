@@ -3,6 +3,7 @@
 namespace App\Repositories\Interfaces;
 
 use App\Models\Kost;
+use App\Models\KostUser;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface KostRepositoryInterface extends BaseRepositoryInterface
@@ -31,4 +32,16 @@ interface KostRepositoryInterface extends BaseRepositoryInterface
     public function deleteMedia(Kost $kost, array $mediaIds): array;
 
     public function setMediaUtama(Kost $kost, string $mediaId): void;
+
+    public function syncSummaryFromKamars(string $kostId): void;
+
+    public function hasActiveRentByUser(string $userId): bool;
+
+    public function createRent(array $data): KostUser;
+
+    public function findRentByIdOrKost(string $idOrKostId): KostUser;
+
+    public function updateRentRecord(KostUser $kostUser, array $data): KostUser;
+
+    public function getReservasiByOwner(string $ownerId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 }

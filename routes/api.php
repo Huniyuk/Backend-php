@@ -7,8 +7,9 @@ use App\Http\Controllers\Api\Billing\MidtransWebhookController;
 use App\Http\Controllers\Api\Billing\TagihanController;
 use App\Http\Controllers\Api\Kos\FasilitasController;
 use App\Http\Controllers\Api\Kos\InformasiController;
+use App\Http\Controllers\Api\Kos\KamarController;
 use App\Http\Controllers\Api\Kos\KategoriController;
-use App\Http\Controllers\KostController;
+use App\Http\Controllers\Api\Kos\KostController;
 use App\Http\Controllers\Api\Notification\NotifikasiController;
 use App\Http\Controllers\Api\Review\UlasanController;
 use App\Http\Controllers\Api\Ticket\LaporanKerusakanController;
@@ -76,6 +77,14 @@ $registerApiRoutes = static function (): void {
             Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
             Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
             Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
+
+            // Room (Kamar) Management
+            Route::get('/rooms', [KamarController::class, 'index']);
+            Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
+            Route::post('/kosts/{kostId}/rooms', [KamarController::class, 'store']);
+            Route::get('/rooms/{id}', [KamarController::class, 'show']);
+            Route::match(['put', 'patch', 'post'], '/rooms/{id}', [KamarController::class, 'update']);
+            Route::delete('/rooms/{id}', [KamarController::class, 'destroy']);
 
             Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
 
@@ -149,6 +158,14 @@ $registerApiRoutes = static function (): void {
             Route::delete('/delete-category/{id}', [KategoriController::class, 'delete']);
             Route::post('/add-facility', [FasilitasController::class, 'store']);
 
+            // Room (Kamar) Management
+            Route::get('/rooms', [KamarController::class, 'ownerIndex']);
+            Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
+            Route::post('/kosts/{kostId}/rooms', [KamarController::class, 'store']);
+            Route::get('/rooms/{id}', [KamarController::class, 'show']);
+            Route::match(['put', 'patch', 'post'], '/rooms/{id}', [KamarController::class, 'update']);
+            Route::delete('/rooms/{id}', [KamarController::class, 'destroy']);
+
             // Information Management
             Route::post('/add-information', [InformasiController::class, 'store']);
             Route::patch('/update-information/{id}', [InformasiController::class, 'update']);
@@ -214,6 +231,11 @@ $registerApiRoutes = static function (): void {
             Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
             Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
 
+            // Rooms (Kamar)
+            Route::get('/rooms', [KamarController::class, 'index']);
+            Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
+            Route::get('/rooms/{id}', [KamarController::class, 'show']);
+
             // Damage Reports
             Route::prefix('damage-reports')->group(function () {
                 Route::get('/dashboard-summary', [LaporanKerusakanController::class, 'dashboardSummary']);
@@ -274,6 +296,11 @@ $registerApiRoutes = static function (): void {
     Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
     Route::get('/view-kost-categories', [KategoriController::class, 'viewKategoriKost']);
     Route::get('/view-all-reviews', [UlasanController::class, 'viewAll']);
+
+    // Public Rooms (Kamar)
+    Route::get('/rooms', [KamarController::class, 'index']);
+    Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
+    Route::get('/rooms/{id}', [KamarController::class, 'show']);
 
 };
 

@@ -18,6 +18,7 @@ class UpdateLaporanKerusakanRequest extends FormRequest
     {
         return [
             'kost_id'        => ['nullable', 'uuid', 'exists:kosts,kost_id'],
+            'kamar_id'       => ['nullable', 'uuid', 'exists:kamar,kamar_id'],
             'kamar_nomor'    => ['nullable', 'string', 'max:100'],
             'kategori'       => ['sometimes', 'required', 'string', Rule::in(KategoriKerusakan::values())],
             'judul'          => ['sometimes', 'required', 'string', 'max:255'],

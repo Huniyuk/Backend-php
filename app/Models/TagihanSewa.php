@@ -21,6 +21,7 @@ class TagihanSewa extends Model
         'nomor_invoice',
         'user_id',
         'kost_id',
+        'kamar_id',
         'kamar_nomor',
         'periode_sewa_mulai',
         'periode_sewa_selesai',
@@ -105,6 +106,11 @@ class TagihanSewa extends Model
     public function kost(): BelongsTo
     {
         return $this->belongsTo(Kost::class, 'kost_id', 'kost_id');
+    }
+
+    public function kamar(): BelongsTo
+    {
+        return $this->belongsTo(Kamar::class, 'kamar_id', 'kamar_id');
     }
 
     public function transaksi(): HasMany

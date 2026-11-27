@@ -23,7 +23,7 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
     public function getTagihanAktifByUser(string $userId): ?TagihanSewa
     {
         return $this->model->newQuery()
-            ->with(['kost', 'user', 'transaksiTerbaru'])
+            ->with(['kost', 'kamar', 'user', 'transaksiTerbaru'])
             ->where('user_id', $userId)
             ->whereIn('status', [
                 StatusTagihan::MENUNGGU_PEMBAYARAN->value,
@@ -33,7 +33,7 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
             ->first();
     }
 
-    public function findById(string $id, array $relations = ['kost', 'user', 'transaksi']): ?Model
+    public function findById(string $id, array $relations = ['kost', 'kamar', 'user', 'transaksi']): ?Model
     {
         return parent::findById($id, $relations);
     }
@@ -109,7 +109,7 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
         $tagihan = $target instanceof Model ? $target : $this->findOrFail($target);
         $tagihan->update($data);
 
-        return $tagihan->fresh(['kost.user', 'user', 'transaksiTerbaru']);
+        return $tagihan->fresh(['kost.user', 'kamar', 'user', 'transaksiTerbaru']);
     }
 
     public function createTransaksi(array $data): TransaksiPembayaran
@@ -146,7 +146,7 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
     {
         $perPage = min(max($perPage, 1), 100);
         $query = $this->model->newQuery()
-            ->with(['user', 'kost', 'transaksiTerbaru'])
+            ->with(['user', 'kost', 'kamar', 'transaksiTerbaru'])
             ->whereHas('kost', fn (Builder $q) => $q->where('user_id', $ownerId));
 
         if (!empty($filters['status']) && $filters['status'] !== 'semua') {

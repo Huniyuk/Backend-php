@@ -12,7 +12,14 @@ class LaporanKerusakanResource extends JsonResource
         return [
             'id'             => $this->id,
             'nomor_tiket'    => $this->nomor_tiket,
+            'kamar_id'       => $this->kamar_id,
             'kamar_nomor'    => $this->kamar_nomor,
+            'kamar'          => $this->when($this->relationLoaded('kamar') && $this->kamar, fn () => [
+                'id'          => $this->kamar->kamar_id,
+                'nama_kamar'  => $this->kamar->nama_kamar,
+                'nomor_kamar' => $this->kamar->nomor_kamar,
+                'tipe_kamar'  => $this->kamar->tipe_kamar,
+            ]),
             'kategori'       => $this->kategori,
             'judul'          => $this->judul,
             'deskripsi'      => $this->deskripsi,

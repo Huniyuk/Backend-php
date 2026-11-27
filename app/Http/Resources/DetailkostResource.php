@@ -64,6 +64,7 @@ class DetailkostResource extends JsonResource
             ],
 
             'simulasi_harga' => $this->resource->hitungSimulasiHarga($durasiBulan, $jumlahOrang),
+            'kamars'         => KamarResource::collection($this->whenLoaded('kamars')),
         ];
     }
 }
