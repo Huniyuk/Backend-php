@@ -16,6 +16,7 @@ class FilterKamarRequest extends FormRequest
     {
         return [
             'kost_id'       => ['nullable', 'uuid'],
+            'lantai'        => ['nullable', 'string', 'max:30'],
             'tipe_kamar'    => ['nullable', 'string', 'max:60'],
             'status_kamar'  => ['nullable', Rule::in(['tersedia', 'terisi', 'maintenance'])],
             'harga_min'     => ['nullable', 'integer', 'min:0'],
