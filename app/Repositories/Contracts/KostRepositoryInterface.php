@@ -22,6 +22,11 @@
         public function rent($id_kost,$id_user,array $data);
 
         public function updateRent($id_kost,array $data);
+        public function view_kost($id);
+
+        public function viewReservasi();
+
+        public function filterReservarsi( array $data);
 
     
     }

@@ -54,6 +54,13 @@
         }
 
 
+        public function lihat_kost_user($id) {
+
+            return $this->kostRepository->view_kost($id);
+
+        }
+
+
         public function ubah_kost(array $data) {
 
             if (!empty($data['nama_kategori'])) {
@@ -149,6 +156,19 @@
         public function ubah_status($kost_id, array $data) {
 
             return $this->kostRepository->updateRent($kost_id,$data);
+
+        }
+
+
+        public function lihat_reservarsi() {
+
+            return $this->kostRepository->viewReservasi();
+
+        }
+
+        public function filter_reservarsi(array $data) {
+
+            return $this->kostRepository->filterReservarsi($data);
 
         }
 

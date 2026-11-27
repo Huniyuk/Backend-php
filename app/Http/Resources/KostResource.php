@@ -22,6 +22,7 @@ class KostResource extends JsonResource
 
         return [
             'id'                        => $this->kost_id,
+            'nama_owner'                => $this->user->name,
             'nama_kost'                 => $this->nama_kost,
             'harga'                     => $hargaBulanan['sewa_per_bulan'],
             'harga_setelah_diskon'      => $hargaBulanan['sewa_per_bulan_setelah_diskon'],

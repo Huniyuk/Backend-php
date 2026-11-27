@@ -13,6 +13,7 @@ use Illuminate\Http\Client\Request;
 use App\Http\Requests\VerifikasiRequest;
 use Throwable;
 use App\Http\Requests\UpdateStatus;
+use App\Http\Resources\ReservarsiResource;
 
 
 class KostController extends Controller
@@ -318,6 +319,68 @@ class KostController extends Controller
         }
 
     }
+
+    public function viewReservarsiAll() {
+
+        try {
+
+            $data_kost = $this->kostservices->lihat_reservarsi();
+
+
+            return ResponseHandler::success(
+
+                'data kost yang masih belum dibayar',
+
+                ReservarsiResource::collection($data_kost)
+
+
+            );
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                $e->getMessage()
+
+            );
+
+        }
+
+
+    }
+
+
+    public function filterReservarsi(FormRequest $request) {
+
+        try {
+
+            $data_kost = $this->kostservices->filter_reservarsi($request->only([
+
+                'status'
+
+            ]));
+
+            return ResponseHandler::success(
+
+                'data ada',
+                 ReservarsiResource::collection($data_kost)
+
+            );
+
+        }catch (Throwable $e) {
+
+            return ResponseHandler::error(
+
+                $e->getMessage()
+
+            );
+
+        }
+
+    }
+
+
+
  
     //
 }

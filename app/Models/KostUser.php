@@ -22,5 +22,19 @@ class KostUser extends Model
         'status'
 
     ];
+
+
+    public function user() {
+
+        return $this->belongsTo(User::class, 'user_id', 'id');
+
+    }
+
+    public function kost() {
+
+        return $this->belongsTo(Kost::class, 'kost_id', 'kost_id');
+
+    }
+
     //
 }
