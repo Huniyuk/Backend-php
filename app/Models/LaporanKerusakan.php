@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\KategoriKerusakan;
 use App\Enums\PrioritasLaporanKerusakan;
 use App\Enums\StatusLaporanKerusakan;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,49 @@ class LaporanKerusakan extends Model
             'jadwal_perbaikan' => 'datetime',
             'tanggal_selesai'  => 'datetime',
         ];
+    }
+
+    /**
+     * Pastikan kategori selalu tersimpan sebagai JSON array dan terbaca sebagai array.
+     */
+    protected function kategori(): Attribute
+    {
+        return Attribute::make(
+            get: function (mixed $value): array {
+                if (is_array($value)) {
+                    return array_values($value);
+                }
+
+                if (! is_string($value) || trim($value) === '') {
+                    return [];
+                }
+
+                $decoded = json_decode($value, true);
+
+                if (is_array($decoded)) {
+                    return array_values($decoded);
+                }
+
+                return [$value];
+            },
+            set: function (mixed $value): string {
+                if (is_string($value)) {
+                    $decoded = json_decode($value, true);
+                    $items = is_array($decoded) ? $decoded : [$value];
+                } elseif (is_array($value)) {
+                    $items = $value;
+                } else {
+                    $items = [];
+                }
+
+                $normalized = array_values(array_unique(array_filter(
+                    array_map(static fn (mixed $item): string => trim((string) $item), $items),
+                    static fn (string $item): bool => $item !== ''
+                )));
+
+                return json_encode($normalized, JSON_THROW_ON_ERROR);
+            }
+        );
     }
 
     protected static function booted(): void

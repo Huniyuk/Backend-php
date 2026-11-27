@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             'otp.verified' => \App\Http\Middleware\EnsureOtpVerified::class,
+            'active.kost' => \App\Http\Middleware\EnsureUserHasActiveKost::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

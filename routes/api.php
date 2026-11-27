@@ -237,7 +237,9 @@ $registerApiRoutes = static function (): void {
             Route::get('/rooms/{id}', [KamarController::class, 'show']);
 
             // Damage Reports
-            Route::prefix('damage-reports')->group(function () {
+            Route::prefix('damage-reports')
+                ->middleware('active.kost')
+                ->group(function () {
                 Route::get('/dashboard-summary', [LaporanKerusakanController::class, 'dashboardSummary']);
                 Route::get('/', [LaporanKerusakanController::class, 'index']);
                 Route::post('/', [LaporanKerusakanController::class, 'store']);

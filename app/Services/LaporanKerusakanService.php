@@ -7,6 +7,7 @@ use App\Enums\StatusLaporanKerusakan;
 use App\Events\LaporanKerusakanCreated;
 use App\Events\LaporanKerusakanStatusUpdated;
 use App\Models\Kamar;
+use App\Models\KostUser;
 use App\Models\LaporanKerusakan;
 use App\Models\User;
 use App\Repositories\Interfaces\LaporanKerusakanRepositoryInterface;
@@ -28,22 +29,32 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
 
     public function getLaporanPenghuni(User $user, array $filters = [], int $perPage = 10): array
     {
+        $activeRent = $this->resolveActiveRentForTenant($user);
+
         return [
-            'counters' => $this->laporanRepository->getCountersByUser($user->id),
-            'laporan'  => $this->laporanRepository->getLaporanByUser($user->id, $filters, $perPage),
+            'counters'   => $this->laporanRepository->getCountersByUser($user->id),
+            'laporan'    => $this->laporanRepository->getLaporanByUser($user->id, $filters, $perPage),
+            'kost_aktif' => $this->formatActiveRent($activeRent),
         ];
     }
 
     public function getDashboardSummaryPenghuni(User $user): array
     {
+        $activeRent = $this->resolveActiveRentForTenant($user);
+
         return [
             'counters'       => $this->laporanRepository->getCountersByUser($user->id),
             'recent_laporan' => $this->laporanRepository->getRecentByUser($user->id, 3),
+            'kost_aktif'     => $this->formatActiveRent($activeRent),
         ];
     }
 
     public function getDetailLaporan(string $id, User $currentUser): LaporanKerusakan
     {
+        if ($currentUser->hasRole(RoleName::PENGHUNI_KOS->value)) {
+            $this->resolveActiveRentForTenant($currentUser);
+        }
+
         /** @var LaporanKerusakan|null $laporan */
         $laporan = $this->laporanRepository->findById($id);
 
@@ -58,8 +69,20 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
 
     public function buatLaporan(User $user, array $data, array $uploadedFiles = [], bool $isDraft = false): LaporanKerusakan
     {
-        $freshLaporan = DB::transaction(function () use ($user, $data, $uploadedFiles, $isDraft) {
+        $activeRent = $this->resolveActiveRentForTenant($user);
+
+        $freshLaporan = DB::transaction(function () use ($user, $activeRent, $data, $uploadedFiles, $isDraft) {
             $data['user_id'] = $user->id;
+            $data['kost_id'] = $activeRent->kost_id;
+
+            if (empty($data['kamar_id']) && !empty($activeRent->kamar_id)) {
+                $data['kamar_id'] = $activeRent->kamar_id;
+            }
+
+            if (empty($data['kamar_nomor']) && $activeRent->kamar) {
+                $data['kamar_nomor'] = $activeRent->kamar->nomor_kamar ?: $activeRent->kamar->nama_kamar;
+            }
+
             $data['status'] = $isDraft
                 ? StatusLaporanKerusakan::DRAFT->value
                 : StatusLaporanKerusakan::MENUNGGU->value;
@@ -92,6 +115,10 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
 
     public function updateLaporan(string $id, User $currentUser, array $data, array $uploadedFiles = []): LaporanKerusakan
     {
+        if ($currentUser->hasRole(RoleName::PENGHUNI_KOS->value)) {
+            $this->resolveActiveRentForTenant($currentUser);
+        }
+
         /** @var LaporanKerusakan|null $laporan */
         $laporan = $this->laporanRepository->findById($id);
 
@@ -146,8 +173,39 @@ class LaporanKerusakanService implements LaporanKerusakanServiceInterface
         return $currentNomor ?: ($kamar->nomor_kamar ?: $kamar->nama_kamar);
     }
 
+    protected function resolveActiveRentForTenant(User $user): KostUser
+    {
+        $activeRent = KostUser::query()
+            ->with(['kost', 'kamar'])
+            ->where('user_id', $user->id)
+            ->where('status', 'disetujui')
+            ->latest()
+            ->first();
+
+        if (! $activeRent) {
+            throw new AccessDeniedHttpException('Anda belum memiliki atau menempati kos aktif, sehingga tidak dapat mengakses fitur laporan kerusakan.');
+        }
+
+        return $activeRent;
+    }
+
+    protected function formatActiveRent(KostUser $activeRent): array
+    {
+        return [
+            'kost_id'     => $activeRent->kost_id,
+            'nama_kost'   => $activeRent->kost?->nama_kost,
+            'kamar_id'    => $activeRent->kamar_id,
+            'kamar_nomor' => $activeRent->kamar?->nomor_kamar ?: $activeRent->kamar?->nama_kamar,
+            'nama_kamar'  => $activeRent->kamar?->nama_kamar,
+        ];
+    }
+
     public function deleteDraft(string $id, User $currentUser): bool
     {
+        if ($currentUser->hasRole(RoleName::PENGHUNI_KOS->value)) {
+            $this->resolveActiveRentForTenant($currentUser);
+        }
+
         /** @var LaporanKerusakan|null $laporan */
         $laporan = $this->laporanRepository->findById($id);
 
