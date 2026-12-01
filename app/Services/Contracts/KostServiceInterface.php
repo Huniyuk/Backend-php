@@ -27,4 +27,6 @@ interface KostServiceInterface
     public function hapusKost(User $user, string $id): bool;
 
     public function filterKost(array $filters, int $perPage = 10): LengthAwarePaginator;
+    public function lihatKostOwner(User $user, int $perPage = 15): LengthAwarePaginator;
+    public function getOwnerKostByUserId(User $user);
 }

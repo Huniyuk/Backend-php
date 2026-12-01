@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Kos\KategoriController;
 use App\Http\Controllers\Api\Kos\KostController;
 use App\Http\Controllers\Api\Notification\NotifikasiController;
 use App\Http\Controllers\Api\Owner\DashboardController as OwnerDashboardController;
+use App\Http\Controllers\Api\Owner\PenghuniController;
 use App\Http\Controllers\Api\Review\UlasanController;
 use App\Http\Controllers\Api\Tenant\DashboardController as TenantDashboardController;
 use App\Http\Controllers\Api\Ticket\LaporanKerusakanController;
@@ -80,13 +81,17 @@ $registerApiRoutes = static function (): void {
             Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
             Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
 
-            // Room (Kamar) Management
+            // Room Management
             Route::get('/rooms', [KamarController::class, 'index']);
             Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
             Route::post('/kosts/{kostId}/rooms', [KamarController::class, 'store']);
             Route::get('/rooms/{id}', [KamarController::class, 'show']);
             Route::match(['put', 'patch', 'post'], '/rooms/{id}', [KamarController::class, 'update']);
             Route::delete('/rooms/{id}', [KamarController::class, 'destroy']);
+
+            // Tenant Management
+            Route::get('/tenants', [PenghuniController::class, 'index']);
+            Route::get('/tenants/{id}', [PenghuniController::class, 'show']);
 
             Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
 
@@ -97,13 +102,17 @@ $registerApiRoutes = static function (): void {
 
             // User Management
             Route::prefix('users')->group(function () {
+
                 Route::get('/stats', [UserController::class, 'stats']);
                 Route::get('/summary', [UserController::class, 'stats']);
+
                 Route::get('/', [UserController::class, 'index']);
                 Route::post('/', [UserController::class, 'store']);
+
                 Route::get('/{user}', [UserController::class, 'show']);
                 Route::match(['put', 'post'], '/{user}', [UserController::class, 'update']);
                 Route::delete('/{user}', [UserController::class, 'destroy']);
+
             });
 
             // Information Management
@@ -115,13 +124,18 @@ $registerApiRoutes = static function (): void {
 
             // Admin Notifications
             Route::prefix('notifications')->group(function () {
+
                 Route::get('/summary', [NotifikasiController::class, 'summary']);
+
                 Route::match(['post', 'patch'], '/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
                 Route::match(['post', 'patch'], '/mark-all-read', [NotifikasiController::class, 'markAllAsRead']);
+
                 Route::get('/', [NotifikasiController::class, 'index']);
                 Route::get('/{id}', [NotifikasiController::class, 'show']);
+
                 Route::patch('/{id}/mark-as-read', [NotifikasiController::class, 'markAsRead']);
                 Route::delete('/{id}', [NotifikasiController::class, 'destroy']);
+
             });
 
         });
@@ -137,11 +151,17 @@ $registerApiRoutes = static function (): void {
         ->prefix('owner')
         ->group(function () {
 
+            Route::get('/kost-owner', [KostController::class, 'lihatKostOwner']);
+
+            Route::get('/relasi-kost', [KostController::class, 'getOwnerKostByUserId']);
+        
+
+            // Dashboard
             Route::get('/dashboard', [OwnerDashboardController::class, 'summary']);
 
+            // Reservation Management
             Route::patch('/update_status/{id}', [KostController::class, 'updateRent']);
             Route::get('/view-reservation', [KostController::class, 'viewReservarsiAll']);
-
             Route::get('/filter-reservation', [KostController::class, 'filterReservarsi']);
 
             // Kost Management
@@ -162,13 +182,17 @@ $registerApiRoutes = static function (): void {
             Route::delete('/delete-category/{id}', [KategoriController::class, 'delete']);
             Route::post('/add-facility', [FasilitasController::class, 'store']);
 
-            // Room (Kamar) Management
+            // Room Management
             Route::get('/rooms', [KamarController::class, 'ownerIndex']);
             Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
             Route::post('/kosts/{kostId}/rooms', [KamarController::class, 'store']);
             Route::get('/rooms/{id}', [KamarController::class, 'show']);
             Route::match(['put', 'patch', 'post'], '/rooms/{id}', [KamarController::class, 'update']);
             Route::delete('/rooms/{id}', [KamarController::class, 'destroy']);
+
+            // Tenant Management
+            Route::get('/tenants', [PenghuniController::class, 'index']);
+            Route::get('/tenants/{id}', [PenghuniController::class, 'show']);
 
             // Information Management
             Route::post('/add-information', [InformasiController::class, 'store']);
@@ -179,29 +203,43 @@ $registerApiRoutes = static function (): void {
 
             // Damage Reports
             Route::prefix('damage-reports')->group(function () {
+
                 Route::get('/', [LaporanKerusakanController::class, 'index']);
                 Route::get('/{id}', [LaporanKerusakanController::class, 'show']);
                 Route::patch('/{id}/status', [LaporanKerusakanController::class, 'updateStatus']);
+
             });
 
-            // Invoices
+            // Owner Invoices
             Route::prefix('invoices')->group(function () {
+
                 Route::get('/', [TagihanController::class, 'index']);
                 Route::post('/', [TagihanController::class, 'store']);
                 Route::get('/{id}', [TagihanController::class, 'show']);
                 Route::post('/{id}/send-whatsapp', [TagihanController::class, 'kirimWhatsApp']);
+
             });
+
+            // Owner Transaction History and Receipt
+            Route::get('/tagihan/riwayat', [TagihanController::class, 'riwayat']);
+            Route::get('/tagihan/kuitansi/{id}', [TagihanController::class, 'kuitansi']);
 
             // Owner Notifications
             Route::prefix('notifications')->group(function () {
+
                 Route::get('/summary', [NotifikasiController::class, 'summary']);
+
                 Route::match(['post', 'patch'], '/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
                 Route::match(['post', 'patch'], '/mark-all-read', [NotifikasiController::class, 'markAllAsRead']);
+
                 Route::post('/announcements', [NotifikasiController::class, 'broadcastPengumuman']);
+
                 Route::get('/', [NotifikasiController::class, 'index']);
                 Route::get('/{id}', [NotifikasiController::class, 'show']);
+
                 Route::patch('/{id}/mark-as-read', [NotifikasiController::class, 'markAsRead']);
                 Route::delete('/{id}', [NotifikasiController::class, 'destroy']);
+
             });
 
         });
@@ -217,11 +255,11 @@ $registerApiRoutes = static function (): void {
         ->prefix('tenant')
         ->group(function () {
 
-            // Dashboard & Rent Extension
+            // Dashboard and Rent Extension
             Route::get('/dashboard', [TenantDashboardController::class, 'summary']);
             Route::post('/rent/extend', [TenantDashboardController::class, 'perpanjangSewa']);
 
-            Route::post('/rent/{id}',[KostController::class, 'rent']);
+            Route::post('/rent/{id}', [KostController::class, 'rent']);
 
             // Reviews
             Route::post('/reviews', [UlasanController::class, 'store']);
@@ -233,11 +271,12 @@ $registerApiRoutes = static function (): void {
             Route::get('/view-all', [KostController::class, 'viewAll']);
             Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
             Route::get('/search/filter', [KostController::class, 'filterKost']);
+
             Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
             Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
             Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
 
-            // Rooms (Kamar)
+            // Room Management
             Route::get('/rooms', [KamarController::class, 'index']);
             Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
             Route::get('/rooms/{id}', [KamarController::class, 'show']);
@@ -246,36 +285,52 @@ $registerApiRoutes = static function (): void {
             Route::prefix('damage-reports')
                 ->middleware('active.kost')
                 ->group(function () {
-                Route::get('/dashboard-summary', [LaporanKerusakanController::class, 'dashboardSummary']);
-                Route::get('/', [LaporanKerusakanController::class, 'index']);
-                Route::post('/', [LaporanKerusakanController::class, 'store']);
-                Route::get('/{id}', [LaporanKerusakanController::class, 'show']);
-                Route::match(['put', 'post'], '/{id}', [LaporanKerusakanController::class, 'update']);
-                Route::delete('/{id}', [LaporanKerusakanController::class, 'destroy']);
-            });
 
-            // Invoices
+                    Route::get('/dashboard-summary', [LaporanKerusakanController::class, 'dashboardSummary']);
+                    Route::get('/', [LaporanKerusakanController::class, 'index']);
+                    Route::post('/', [LaporanKerusakanController::class, 'store']);
+                    Route::get('/{id}', [LaporanKerusakanController::class, 'show']);
+                    Route::match(['put', 'post'], '/{id}', [LaporanKerusakanController::class, 'update']);
+                    Route::delete('/{id}', [LaporanKerusakanController::class, 'destroy']);
+
+                });
+
+            // Tenant Invoices
             Route::prefix('invoices')->group(function () {
+
                 Route::get('/active', [TagihanController::class, 'tagihanAktif']);
                 Route::get('/history', [TagihanController::class, 'riwayat']);
-                Route::get('/{id}', [TagihanController::class, 'show']);
-                Route::post('/{id}/checkout', [TagihanController::class, 'checkout']);
+
                 Route::get('/{id}/status', [TagihanController::class, 'cekStatus']);
                 Route::get('/{id}/receipt', [TagihanController::class, 'kuitansi']);
+
+                Route::post('/{id}/checkout', [TagihanController::class, 'checkout']);
                 Route::patch('/{id}/auto-debit', [TagihanController::class, 'toggleAutoDebit']);
+
+                Route::get('/{id}', [TagihanController::class, 'show']);
+
             });
+
+            // Tenant Transaction History and Receipt
+            Route::get('/tagihan/riwayat', [TagihanController::class, 'riwayat']);
+            Route::get('/tagihan/kuitansi/{id}', [TagihanController::class, 'kuitansi']);
 
             // Tenant Notifications
             Route::prefix('notifications')->group(function () {
+
                 Route::get('/summary', [NotifikasiController::class, 'summary']);
                 Route::get('/settings', [NotifikasiController::class, 'getPengaturan']);
                 Route::put('/settings', [NotifikasiController::class, 'updatePengaturan']);
+
                 Route::match(['post', 'patch'], '/mark-all-as-read', [NotifikasiController::class, 'markAllAsRead']);
                 Route::match(['post', 'patch'], '/mark-all-read', [NotifikasiController::class, 'markAllAsRead']);
+
                 Route::get('/', [NotifikasiController::class, 'index']);
                 Route::get('/{id}', [NotifikasiController::class, 'show']);
+
                 Route::patch('/{id}/mark-as-read', [NotifikasiController::class, 'markAsRead']);
                 Route::delete('/{id}', [NotifikasiController::class, 'destroy']);
+
             });
 
         });
@@ -299,13 +354,15 @@ $registerApiRoutes = static function (): void {
     Route::get('/view-all', [KostController::class, 'viewAll']);
     Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
     Route::get('/search/filter', [KostController::class, 'filterKost']);
+
     Route::get('/view-all-details', [KostController::class, 'viewDetailAll']);
     Route::get('/view-kost-details/{id}', [KostController::class, 'viewDetail']);
     Route::get('/view-kost-details-full/{id}', [KostController::class, 'viewDetailKost']);
+
     Route::get('/view-kost-categories', [KategoriController::class, 'viewKategoriKost']);
     Route::get('/view-all-reviews', [UlasanController::class, 'viewAll']);
 
-    // Public Rooms (Kamar)
+    // Public Rooms
     Route::get('/rooms', [KamarController::class, 'index']);
     Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
     Route::get('/rooms/{id}', [KamarController::class, 'show']);

@@ -32,7 +32,9 @@ class KostController extends Controller
 
         try {
 
-            $data_kost = $this->kostservices->tambah_kost($request->validated());
+            $user_id = $request->user()->id;
+
+            $data_kost = $this->kostservices->tambah_kost($request->validated(), $user_id);
 
             return ResponseHandler::success(
                 "kost berhasil ditambahkan",

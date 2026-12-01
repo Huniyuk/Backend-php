@@ -7,6 +7,7 @@ use App\Models\FasilitasKost;
 use App\Models\KategoriKost;
 use App\Models\Kost;
 use App\Models\KostUser;
+use App\Models\OwnerKost;
 use App\Repositories\Interfaces\FasilitasRepositoryInterface;
 use App\Repositories\Interfaces\KategoriRepositoryInterface;
 use App\Repositories\Interfaces\KostRepositoryInterface;
@@ -88,6 +89,12 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
             'sisa_kamar'                => $data['sisa_kamar'] ?? null,
         ]);
 
+     
+        OwnerKost::create([
+            'user_id' => $kost->user_id,
+            'kost_id' => $kost->kost_id,
+        ]);
+
         if ($fasilitas) {
             FasilitasKost::create([
                 'kost_id'      => $kost->kost_id,
@@ -163,7 +170,9 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         foreach ($filesData as $index => $fileData) {
             $tipeMedia = $fileData['tipe_media']
                 ?? (str_starts_with($fileData['file_type'] ?? '', 'video/') ? 'video' : 'foto');
+
             $isUtama = false;
+
             if (!$hasUtama && $index === 0 && $tipeMedia === 'foto') {
                 $isUtama = true;
                 $hasUtama = true;
@@ -200,6 +209,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         $kost->media()->where('id', $mediaId)->update(['is_utama' => true]);
 
         $utama = $kost->media()->where('id', $mediaId)->first();
+
         if ($utama) {
             $kost->update(['foto_kost' => $utama->file_path]);
         }
@@ -209,6 +219,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
     {
         /** @var Kost|null $kost */
         $kost = $this->model->newQuery()->where('kost_id', $kostId)->first();
+
         if (!$kost) {
             return;
         }
@@ -297,6 +308,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         }
 
         $statusPembayaran = $filters['status_pembayaran'] ?? null;
+
         if (!empty($statusPembayaran) && $statusPembayaran !== 'semua') {
             if ($statusPembayaran === 'belum_lunas') {
                 $query->where(function (Builder $q) {
@@ -312,4 +324,29 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
 
         return $query->latest()->paginate($perPage);
     }
+
+
+    public function paginateByOwner(string $userId, int $perPage = 15): LengthAwarePaginator
+{
+    $perPage = min(max($perPage, 1), 100);
+
+    return $this->model->newQuery()
+        ->with(self::DETAIL_RELATIONS)
+        ->whereIn('kost_id', function ($query) use ($userId) {
+            $query->select('kost_id')
+                ->from('owner_kost')
+                ->where('user_id', $userId);
+        })
+        ->latest()
+        ->paginate($perPage);
+}
+
+
+public function getOwnerKostByUserId(string $userId)
+{
+    return OwnerKost::query()
+        ->with('kost')
+        ->where('user_id', $userId)
+        ->get();
+}
 }

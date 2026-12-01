@@ -25,9 +25,9 @@
             $this->kategoriRepository = $kategoriRepository;
         }
 
-        public function tambah_kost(array $data) {
+        public function tambah_kost(array $data, $user_id) {
 
-            return $this->kostRepository->create_kost($data);
+            return $this->kostRepository->create_kost($data, $user_id);
             
         }
 

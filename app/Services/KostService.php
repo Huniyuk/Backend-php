@@ -206,4 +206,19 @@ class KostService implements KostServiceInterface
     {
         return $this->kostRepository->filter($filters, $perPage);
     }
+
+    public function lihatKostOwner(User $user, int $perPage = 15): LengthAwarePaginator
+{
+    return $this->kostRepository->paginateByOwner(
+        $user->id,
+        $perPage
+    );
+}
+
+public function getOwnerKostByUserId(User $user)
+{
+    return $this->kostRepository->getOwnerKostByUserId(
+        $user->id
+    );
+}
 }
