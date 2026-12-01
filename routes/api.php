@@ -152,6 +152,7 @@ $registerApiRoutes = static function (): void {
         ->group(function () {
 
             Route::get('/kost-owner', [KostController::class, 'lihatKostOwner']);
+            Route::patch('/update-kost/{id}', [KostController::class, 'update']);
 
             Route::get('/relasi-kost', [KostController::class, 'getOwnerKostByUserId']);
         
