@@ -5,6 +5,7 @@ namespace App\Services\Contracts;
 use App\Models\Kost;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Models\KostUser;
 
 interface KostServiceInterface
 {
@@ -29,4 +30,5 @@ interface KostServiceInterface
     public function filterKost(array $filters, int $perPage = 10): LengthAwarePaginator;
     public function lihatKostOwner(User $user, int $perPage = 15): LengthAwarePaginator;
     public function getOwnerKostByUserId(User $user);
+    public function rent(User $user, string $kostId, array $data): KostUser;
 }

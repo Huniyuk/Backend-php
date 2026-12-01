@@ -14,6 +14,9 @@ use App\Services\Contracts\NotifikasiServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use App\Services\Contracts\ReservasiServiceInterface;
+use App\Models\KostUser;
+use Illuminate\Validation\ValidationException;
 
 class KostService implements KostServiceInterface
 {
@@ -21,7 +24,8 @@ class KostService implements KostServiceInterface
         protected KostRepositoryInterface $kostRepository,
         protected KategoriRepositoryInterface $kategoriRepository,
         protected FileStorageServiceInterface $fileStorage,
-        protected ?NotifikasiServiceInterface $notifikasiService = null
+        protected ?NotifikasiServiceInterface $notifikasiService = null,
+        protected ?ReservasiServiceInterface $reservasiService = null
     ) {}
 
     public function tambahKost(User $user, array $data, array $uploadedMedia = []): Kost
@@ -221,4 +225,43 @@ public function getOwnerKostByUserId(User $user)
         $user->id
     );
 }
+
+public function rent(
+        User $user,
+        string $kostId,
+        array $data
+    ): KostUser {
+        if (!$this->reservasiService) {
+            throw new \RuntimeException(
+                'ReservasiService belum tersedia.'
+            );
+        }
+
+   
+        $kost = $this->kostRepository->findOrFail($kostId);
+
+       
+        if (strtolower(trim($kost->status_kamar ?? '')) === 'penuh') {
+            throw ValidationException::withMessages([
+                'kost_id' => [
+                    'Maaf, kamar kost ini sudah penuh dan tidak dapat disewa.'
+                ],
+            ]);
+        }
+
+        if ($this->kostRepository->hasActiveRentByUser($user->id)) {
+            throw ValidationException::withMessages([
+                'user_id' => [
+                    'Anda sudah memiliki pengajuan sewa atau kost yang sedang aktif.'
+                ],
+            ]);
+        }
+
+        return $this->reservasiService->ajukanSewa(
+            $user,
+            $kostId,
+            $data
+        );
+    }
+    
 }

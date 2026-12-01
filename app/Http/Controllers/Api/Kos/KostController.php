@@ -80,11 +80,14 @@ class KostController extends Controller
         return $this->viewDetail($id);
     }
 
-    public function update(KostRequest $request): JsonResponse
+    public function update(KostRequest $request, string $id): JsonResponse
     {
+        $data = array_merge($request->validated(), [
+        'kost_id' => $id,
+    ]);
         $kost = $this->kostService->ubahKost(
             $request->user(),
-            $request->validated(),
+            $data,
             $this->extractUploadedMedia($request)
         );
 
@@ -126,9 +129,17 @@ class KostController extends Controller
 
     public function rent(string $id, RentKostRequest $request): JsonResponse
     {
-        $sewa = $this->reservasiService->ajukanSewa($request->user(), $id, $request->validated());
+          $sewa = $this->kostService->rent(
+        $request->user(),
+        $id,
+        $request->validated()
+    );
 
-        return $this->successResponse(new KostUserResource($sewa), 'Pengajuan sewa kost berhasil dikirim.', 201);
+    return $this->successResponse(
+        new KostUserResource($sewa),
+        'Pengajuan sewa kost berhasil dikirim.',
+        201
+    );
     }
 
     public function updateRent(string $id, UpdateStatus $request): JsonResponse
