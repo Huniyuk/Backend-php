@@ -237,10 +237,10 @@ public function rent(
             );
         }
 
-        // Cari kost berdasarkan ID.
+   
         $kost = $this->kostRepository->findOrFail($kostId);
 
-        // Validasi status kamar.
+       
         if (strtolower(trim($kost->status_kamar ?? '')) === 'penuh') {
             throw ValidationException::withMessages([
                 'kost_id' => [
@@ -249,7 +249,6 @@ public function rent(
             ]);
         }
 
-        // Validasi apakah user sudah memiliki penyewaan aktif.
         if ($this->kostRepository->hasActiveRentByUser($user->id)) {
             throw ValidationException::withMessages([
                 'user_id' => [
@@ -258,7 +257,6 @@ public function rent(
             ]);
         }
 
-        // Jika semua validasi lolos, proses pengajuan sewa.
         return $this->reservasiService->ajukanSewa(
             $user,
             $kostId,
