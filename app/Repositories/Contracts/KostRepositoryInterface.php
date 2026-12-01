@@ -4,7 +4,7 @@
 
 
     interface KostRepositoryInterface {
-        public function create_kost(array $data);
+        public function create_kost(array $data, $user_id);
         public function view_all();
 
         public function viewRentUser($id);

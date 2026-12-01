@@ -44,4 +44,6 @@ interface KostRepositoryInterface extends BaseRepositoryInterface
     public function updateRentRecord(KostUser $kostUser, array $data): KostUser;
 
     public function getReservasiByOwner(string $ownerId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+    public function paginateByOwner(string $userId, int $perPage = 15): LengthAwarePaginator;
+    public function getOwnerKostByUserId(string $userId);
 }

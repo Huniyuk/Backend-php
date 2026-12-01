@@ -5,7 +5,7 @@
 
     interface KostServicesInterface {
 
-        public function tambah_kost(array $data);
+        public function tambah_kost(array $data, $user_id);
 
         public function lihat_semua();
 

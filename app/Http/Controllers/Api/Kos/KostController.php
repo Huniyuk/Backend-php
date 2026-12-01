@@ -16,6 +16,8 @@ use App\Services\Contracts\KostServiceInterface;
 use App\Services\Contracts\ReservasiServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Helpers\ResponseHandler;
+use App\Http\Resources\OwnerKostResource;
 
 class KostController extends Controller
 {
@@ -168,4 +170,30 @@ class KostController extends Controller
 
         return is_array($media) ? array_values(array_filter($media)) : ($media ? [$media] : []);
     }
+
+    public function lihatKostOwner(Request $request)
+{
+    $kost = $this->kostService->lihatKostOwner(
+        $request->user()
+    );
+
+    return ResponseHandler::success(
+        'data kost dari owner',
+        OwnerKostResource::collection($kost)
+        
+
+    );
+}
+
+public function getOwnerKostByUserId(Request $request): JsonResponse
+{
+    $kost = $this->kostService->getOwnerKostByUserId(
+        $request->user()
+    );
+
+    return ResponseHandler::success(
+        'Data relasi owner dan kost berhasil dimuat.',
+        OwnerKostResource::collection($kost)
+    );
+}
 }

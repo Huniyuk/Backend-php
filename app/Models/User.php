@@ -53,6 +53,9 @@ class User extends Authenticatable
         return $this->hasMany(Kost::class, 'user_id');
     }
 
+
+
+
     public function laporanKerusakans(): HasMany
     {
         return $this->hasMany(LaporanKerusakan::class, 'user_id');
