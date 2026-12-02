@@ -1,6 +1,7 @@
 
 <?php
 
+use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Billing\MidtransWebhookController;
@@ -68,6 +69,10 @@ $registerApiRoutes = static function (): void {
     Route::middleware(['auth:sanctum', 'role:admin'])
         ->prefix('admin')
         ->group(function () {
+
+            // Dashboard
+            Route::get('/dashboard', [AdminDashboardController::class, 'summary']);
+            Route::get('/dashboard/summary', [AdminDashboardController::class, 'summary']);
 
             // Kost Management
             Route::patch('/verification-kost/{id}', [KostController::class, 'updateStatus']);
@@ -256,11 +261,12 @@ $registerApiRoutes = static function (): void {
         ->prefix('tenant')
         ->group(function () {
 
-            // Dashboard and Rent Extension
+            // Dashboard, Rent & Reservations
             Route::get('/dashboard', [TenantDashboardController::class, 'summary']);
             Route::post('/rent/extend', [TenantDashboardController::class, 'perpanjangSewa']);
-
             Route::post('/rent/{id}', [KostController::class, 'rent']);
+            Route::get('/reservations', [KostController::class, 'viewTenantReservations']);
+            Route::get('/reservations/{id}', [KostController::class, 'showTenantReservation']);
 
             // Reviews
             Route::post('/reviews', [UlasanController::class, 'store']);

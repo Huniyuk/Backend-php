@@ -23,7 +23,6 @@ class ReservarsiResource extends JsonResource
             'kost_id'           => $this->kost_id,
             'kamar_id'          => $this->kamar_id,
             'tagihan_id'        => $this->tagihan_id,
-            'nama penyewa'      => $this->user?->name,
             'nama_penyewa'      => $this->user?->name,
             'nama_kost'         => $this->kost?->nama_kost,
             'tanggal_masuk'     => $this->tanggal_masuk,

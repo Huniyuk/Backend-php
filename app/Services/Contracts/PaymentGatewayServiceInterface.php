@@ -22,4 +22,6 @@ interface PaymentGatewayServiceInterface
     public function createCharge(TagihanSewa $tagihan, string $metode): array;
 
     public function verifyWebhookSignature(array $payload): bool;
+
+    public function isConfigured(): bool;
 }

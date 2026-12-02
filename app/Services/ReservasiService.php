@@ -37,6 +37,10 @@ class ReservasiService implements ReservasiServiceInterface
 
         /** @var Kost $kost */
         $kost = $this->kostRepository->findOrFail($kostId);
+        if (strtolower(trim((string) ($kost->status_kamar ?? ''))) === 'penuh') {
+            throw new UnprocessableEntityHttpException('Maaf, kamar kost ini sudah penuh dan tidak dapat disewa.');
+        }
+
         $durasiBulan = max(1, (int) $data['durasi_bulan']);
         $jumlahPenghuni = max(1, (int) ($data['jumlah_penghuni'] ?? 1));
         $kamar = $this->resolveAndValidateKamar($kost, $data['kamar_id'] ?? null);
@@ -73,7 +77,14 @@ class ReservasiService implements ReservasiServiceInterface
                 'referensi_tipe'  => 'reservasi',
                 'referensi_id'    => (string) $kostUser->id,
                 'referensi_nomor' => (string) $kostUser->id,
-                'actions'         => [['label' => 'Lihat Reservasi', 'tipe' => 'primary', 'action_key' => 'lihat_reservasi', 'url' => '/api/owner/view-reservation']],
+                'actions'         => [
+                    [
+                        'label'      => 'Lihat Reservasi',
+                        'tipe'       => 'primary',
+                        'action_key' => 'lihat_reservasi',
+                        'url'        => '/api/owner/view-reservation',
+                    ],
+                ],
             ]);
         }
 
@@ -84,7 +95,7 @@ class ReservasiService implements ReservasiServiceInterface
     {
         $kostUser = $this->kostRepository->findRentByIdOrKost($idOrKostId);
         if (!$actor->hasRole(RoleName::ADMIN->value)
-            && !($actor->hasRole(RoleName::OWNER_KOS->value) && $kostUser->kost?->user_id === $actor->id)) {
+            && !($actor->hasRole(RoleName::OWNER_KOS->value) && $this->kostRepository->isOwnedByUser($kostUser->kost_id, $actor->id))) {
             throw new AccessDeniedHttpException('Anda tidak memiliki izin untuk memproses reservasi kost ini.');
         }
 
@@ -116,6 +127,16 @@ class ReservasiService implements ReservasiServiceInterface
     public function lihatReservasiOwner(User $owner, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         return $this->kostRepository->getReservasiByOwner($owner->id, $filters, $perPage);
+    }
+
+    public function lihatReservasiTenant(User $tenant, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->kostRepository->getReservasiByTenant($tenant->id, $filters, $perPage);
+    }
+
+    public function lihatDetailReservasiTenant(User $tenant, string $id): KostUser
+    {
+        return $this->kostRepository->findRentByIdForTenant($id, $tenant->id);
     }
 
     protected function resolveAndValidateKamar(Kost $kost, ?string $kamarId): ?Kamar
@@ -192,6 +213,8 @@ class ReservasiService implements ReservasiServiceInterface
             return;
         }
 
+        $reservationUrl = "/api/tenant/reservations/{$kostUser->id}";
+
         if ($statusBaru === 'disetujui' && $kostUser->tagihan) {
             $tagihan = $kostUser->tagihan;
             $checkoutUrl = "/api/tenant/invoices/{$tagihan->id}/checkout";
@@ -208,9 +231,18 @@ class ReservasiService implements ReservasiServiceInterface
                 'referensi_tipe'  => 'tagihan_sewa',
                 'referensi_id'    => $tagihan->id,
                 'referensi_nomor' => $tagihan->nomor_tagihan,
-                'data_tambahan'   => ['kost_user_id' => $kostUser->id, 'kost_id' => $kostUser->kost_id, 'kamar_id' => $kostUser->kamar_id, 'tagihan_id' => $tagihan->id, 'checkout_url' => $checkoutUrl, 'invoice_url' => $invoiceUrl],
+                'data_tambahan'   => [
+                    'kost_user_id'    => $kostUser->id,
+                    'kost_id'         => $kostUser->kost_id,
+                    'kamar_id'        => $kostUser->kamar_id,
+                    'tagihan_id'      => $tagihan->id,
+                    'checkout_url'    => $checkoutUrl,
+                    'invoice_url'     => $invoiceUrl,
+                    'reservation_url' => $reservationUrl,
+                ],
                 'actions'         => [
                     ['label' => 'Segera Lakukan Pembayaran', 'tipe' => 'primary', 'action_key' => 'bayar_sekarang', 'url' => $checkoutUrl],
+                    ['label' => 'Lihat Reservasi', 'tipe' => 'secondary', 'action_key' => 'lihat_reservasi', 'url' => $reservationUrl],
                     ['label' => 'Lihat Rincian Tagihan', 'tipe' => 'link', 'action_key' => 'lihat_tagihan', 'url' => $invoiceUrl],
                 ],
             ]);
@@ -227,6 +259,14 @@ class ReservasiService implements ReservasiServiceInterface
                 'referensi_tipe'  => 'reservasi',
                 'referensi_id'    => (string) $kostUser->id,
                 'referensi_nomor' => (string) $kostUser->id,
+                'data_tambahan'   => [
+                    'kost_user_id'    => $kostUser->id,
+                    'kost_id'         => $kostUser->kost_id,
+                    'reservation_url' => $reservationUrl,
+                ],
+                'actions'         => [
+                    ['label' => 'Lihat Reservasi', 'tipe' => 'link', 'action_key' => 'lihat_reservasi', 'url' => $reservationUrl],
+                ],
             ]);
         }
     }

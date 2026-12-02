@@ -8,13 +8,16 @@ use App\Events\TagihanPembayaranExpired;
 use App\Events\TagihanPembayaranSettled;
 use App\Models\TagihanSewa;
 use App\Repositories\Interfaces\TagihanSewaRepositoryInterface;
+use App\Services\Contracts\PaymentGatewayServiceInterface;
 use App\Services\Contracts\PembayaranWebhookServiceInterface;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class PembayaranWebhookService implements PembayaranWebhookServiceInterface
 {
     public function __construct(
-        protected TagihanSewaRepositoryInterface $tagihanRepository
+        protected TagihanSewaRepositoryInterface $tagihanRepository,
+        protected ?PaymentGatewayServiceInterface $paymentGateway = null
     ) {}
 
     public function handle(array $payload): array
@@ -26,6 +29,14 @@ class PembayaranWebhookService implements PembayaranWebhookServiceInterface
                 'status'  => 'ok',
                 'message' => 'Ping notification received successfully.',
             ];
+        }
+
+        $gateway = $this->paymentGateway ?? app(PaymentGatewayServiceInterface::class);
+        $shouldVerifySignature = isset($payload['signature_key'])
+            || ($gateway->isConfigured() && !app()->environment('testing'));
+
+        if ($shouldVerifySignature && !$gateway->verifyWebhookSignature($payload)) {
+            throw new AccessDeniedHttpException('Signature webhook Midtrans tidak valid.');
         }
 
         $transactionStatus = $payload['transaction_status'] ?? '';

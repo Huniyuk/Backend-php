@@ -53,6 +53,16 @@ class User extends Authenticatable
         return $this->hasMany(Kost::class, 'user_id');
     }
 
+    public function ownerKosts(): HasMany
+    {
+        return $this->hasMany(OwnerKost::class, 'user_id');
+    }
+
+    public function kostUsers(): HasMany
+    {
+        return $this->hasMany(KostUser::class, 'user_id');
+    }
+
 
 
 

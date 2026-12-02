@@ -4,20 +4,22 @@ namespace App\Http\Controllers\Api\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PenghuniResource;
-use App\Models\User;
+use App\Services\Contracts\Admin\UserManagementServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PenghuniController extends Controller
 {
-    /**
-     * Daftar semua penghuni (tenant).
-     */
+    public function __construct(
+        protected UserManagementServiceInterface $userService
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $perPage = (int) $request->query('per_page', 15);
-        // Menggunakan Spatie role "tenant" (atau nama yang dipakai di enum)
-        $tenants = User::role('tenant')->paginate($perPage);
+        $filters = $request->only(['search']);
+        $tenants = $this->userService->getTenants($request->user(), $filters, $perPage);
+
         return $this->paginatedResponse(
             $tenants,
             PenghuniResource::collection($tenants),
@@ -25,12 +27,10 @@ class PenghuniController extends Controller
         );
     }
 
-    /**
-     * Detail satu penghuni.
-     */
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
-        $tenant = User::role('tenant')->findOrFail($id);
+        $tenant = $this->userService->getTenantDetail($request->user(), $id);
+
         return $this->successResponse(
             new PenghuniResource($tenant),
             'Detail penghuni berhasil ditampilkan.'

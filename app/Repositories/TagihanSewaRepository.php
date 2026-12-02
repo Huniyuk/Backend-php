@@ -56,10 +56,43 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
 
     public function getRiwayatByUser(string $userId, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
-        $perPage = min(max($perPage, 1), 100);
         $query = $this->model->newQuery()
-            ->with(['kost', 'transaksiTerbaru'])
+            ->with(['kost', 'user', 'transaksiTerbaru'])
             ->where('user_id', $userId);
+
+        return $this->paginateRiwayat($query, $filters, $perPage);
+    }
+
+    public function getStatistikByUser(string $userId): array
+    {
+        $lunasQuery = $this->model->newQuery()
+            ->where('user_id', $userId)
+            ->where('status', StatusTagihan::LUNAS->value);
+
+        return $this->computeRiwayatStatistik($lunasQuery);
+    }
+
+    public function getRiwayatByOwner(string $ownerId, array $filters = [], int $perPage = 10): LengthAwarePaginator
+    {
+        $query = $this->model->newQuery()
+            ->with(['kost', 'user', 'transaksiTerbaru'])
+            ->whereHas('kost', fn (Builder $q) => $q->where('user_id', $ownerId));
+
+        return $this->paginateRiwayat($query, $filters, $perPage);
+    }
+
+    public function getStatistikByOwner(string $ownerId): array
+    {
+        $lunasQuery = $this->model->newQuery()
+            ->whereHas('kost', fn (Builder $q) => $q->where('user_id', $ownerId))
+            ->where('status', StatusTagihan::LUNAS->value);
+
+        return $this->computeRiwayatStatistik($lunasQuery);
+    }
+
+    protected function paginateRiwayat(Builder $query, array $filters, int $perPage): LengthAwarePaginator
+    {
+        $perPage = min(max($perPage, 1), 100);
 
         if (!empty($filters['status']) && $filters['status'] !== 'semua') {
             $query->where('status', $filters['status']);
@@ -87,12 +120,8 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
         return $query->latest('tanggal_bayar')->latest('created_at')->paginate($perPage);
     }
 
-    public function getStatistikByUser(string $userId): array
+    protected function computeRiwayatStatistik(Builder $lunasQuery): array
     {
-        $lunasQuery = $this->model->newQuery()
-            ->where('user_id', $userId)
-            ->where('status', StatusTagihan::LUNAS->value);
-
         $totalAkumulasi = (int) (clone $lunasQuery)->sum('total_tagihan');
         $totalKuitansi = (clone $lunasQuery)->count();
         $rataRataBulanan = $totalKuitansi > 0 ? (int) round($totalAkumulasi / $totalKuitansi) : 0;

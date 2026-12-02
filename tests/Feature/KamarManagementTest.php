@@ -481,6 +481,17 @@ class KamarManagementTest extends TestCase
             ->assertJsonPath('data.kamar.nama_kamar', 'Kamar B-02')
             ->assertJsonPath('data.rincian_biaya.total_tagihan', 1750000);
 
+        KostUser::create([
+            'user_id'        => $this->penghuni->id,
+            'kost_id'        => $this->kost->kost_id,
+            'kamar_id'       => $kamar->kamar_id,
+            'tanggal_masuk'  => now()->toDateString(),
+            'durasi_bulan'   => 1,
+            'tanggal_keluar' => now()->addMonth()->toDateString(),
+            'total_harga'    => 1750000,
+            'status'         => 'disetujui',
+        ]);
+
         $laporanRes = $this->actingAs($this->penghuni, 'sanctum')
             ->postJson('/api/tenant/damage-reports', [
                 'kost_id'   => $this->kost->kost_id,

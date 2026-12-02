@@ -93,6 +93,13 @@ class TagihanSewaService implements TagihanSewaServiceInterface
 
     public function getRiwayat(User $user, array $filters = [], int $perPage = 10): array
     {
+        if ($user->hasRole(RoleName::OWNER_KOS->value)) {
+            return [
+                'statistik' => $this->tagihanRepository->getStatistikByOwner($user->id),
+                'riwayat'   => $this->tagihanRepository->getRiwayatByOwner($user->id, $filters, $perPage),
+            ];
+        }
+
         return [
             'statistik' => $this->tagihanRepository->getStatistikByUser($user->id),
             'riwayat'   => $this->tagihanRepository->getRiwayatByUser($user->id, $filters, $perPage),

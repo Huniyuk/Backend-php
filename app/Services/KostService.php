@@ -12,11 +12,10 @@ use App\Services\Contracts\FileStorageServiceInterface;
 use App\Services\Contracts\KostServiceInterface;
 use App\Services\Contracts\NotifikasiServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use App\Services\Contracts\ReservasiServiceInterface;
-use App\Models\KostUser;
-use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class KostService implements KostServiceInterface
 {
@@ -24,8 +23,7 @@ class KostService implements KostServiceInterface
         protected KostRepositoryInterface $kostRepository,
         protected KategoriRepositoryInterface $kategoriRepository,
         protected FileStorageServiceInterface $fileStorage,
-        protected ?NotifikasiServiceInterface $notifikasiService = null,
-        protected ?ReservasiServiceInterface $reservasiService = null
+        protected ?NotifikasiServiceInterface $notifikasiService = null
     ) {}
 
     public function tambahKost(User $user, array $data, array $uploadedMedia = []): Kost
@@ -37,20 +35,12 @@ class KostService implements KostServiceInterface
             /** @var Kost $kost */
             $kost = $this->kostRepository->createKost($data);
 
-            if (!empty($uploadedMedia)) {
-                $filesData = $this->fileStorage->storeManyWithMetadata($uploadedMedia, 'kost_media');
-                $filesDataWithTipe = array_map(function ($item) {
-                    $item['tipe_media'] = str_starts_with($item['file_type'] ?? '', 'video/') ? 'video' : 'foto';
-                    return $item;
-                }, $filesData);
+            $filesDataWithTipe = $this->storeAndAttachMedia($kost, $uploadedMedia);
 
-                $this->kostRepository->addMedia($kost, $filesDataWithTipe);
-
-                if (empty($kost->foto_kost)) {
-                    $firstFoto = collect($filesDataWithTipe)->firstWhere('tipe_media', 'foto');
-                    if ($firstFoto) {
-                        $kost->update(['foto_kost' => $firstFoto['file_path']]);
-                    }
+            if (empty($kost->foto_kost) && !empty($filesDataWithTipe)) {
+                $firstFoto = collect($filesDataWithTipe)->firstWhere('tipe_media', 'foto');
+                if ($firstFoto) {
+                    $kost->update(['foto_kost' => $firstFoto['file_path']]);
                 }
             }
 
@@ -72,6 +62,10 @@ class KostService implements KostServiceInterface
     public function ubahKost(User $user, array $data, array $uploadedMedia = []): Kost
     {
         $id = $data['kost_id'] ?? $data['id'] ?? '';
+        if (!is_string($id) || trim($id) === '') {
+            throw new NotFoundHttpException('ID kost wajib disertakan.');
+        }
+
         /** @var Kost $kost */
         $kost = $this->kostRepository->findOrFail($id);
 
@@ -95,15 +89,7 @@ class KostService implements KostServiceInterface
                 }
             }
 
-            if (!empty($uploadedMedia)) {
-                $filesData = $this->fileStorage->storeManyWithMetadata($uploadedMedia, 'kost_media');
-                $filesDataWithTipe = array_map(function ($item) {
-                    $item['tipe_media'] = str_starts_with($item['file_type'] ?? '', 'video/') ? 'video' : 'foto';
-                    return $item;
-                }, $filesData);
-
-                $this->kostRepository->addMedia($updated, $filesDataWithTipe);
-            }
+            $this->storeAndAttachMedia($updated, $uploadedMedia);
 
             if (!empty($data['foto_utama_id'])) {
                 $this->kostRepository->setMediaUtama($updated, $data['foto_utama_id']);
@@ -127,6 +113,57 @@ class KostService implements KostServiceInterface
         }
 
         return $updatedKost;
+    }
+
+    public function hapusKost(User $user, string $id): bool
+    {
+        /** @var Kost $kost */
+        $kost = $this->kostRepository->findOrFail($id, ['media']);
+
+        Gate::forUser($user)->authorize('delete', $kost);
+
+        foreach ($kost->media as $media) {
+            $this->fileStorage->delete($media->file_path);
+        }
+
+        return $this->kostRepository->delete($kost);
+    }
+
+    public function filterKost(array $filters, int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->kostRepository->filter($filters, $perPage);
+    }
+
+    public function lihatKostOwner(User $user, int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->kostRepository->paginateByOwner($user->id, $perPage);
+    }
+
+    public function getOwnerKostByUserId(User $user): Collection
+    {
+        return $this->kostRepository->getOwnerKostByUserId($user->id);
+    }
+
+    /**
+     * @param array<\Illuminate\Http\UploadedFile> $uploadedMedia
+     * @return array<array<string, mixed>>
+     */
+    protected function storeAndAttachMedia(Kost $kost, array $uploadedMedia): array
+    {
+        if (empty($uploadedMedia)) {
+            return [];
+        }
+
+        $filesData = $this->fileStorage->storeManyWithMetadata($uploadedMedia, 'kost_media');
+        $filesDataWithTipe = array_map(static function (array $item): array {
+            $item['tipe_media'] = str_starts_with($item['file_type'] ?? '', 'video/') ? 'video' : 'foto';
+
+            return $item;
+        }, $filesData);
+
+        $this->kostRepository->addMedia($kost, $filesDataWithTipe);
+
+        return $filesDataWithTipe;
     }
 
     protected function kirimNotifikasiStatusVerifikasi(
@@ -191,77 +228,4 @@ class KostService implements KostServiceInterface
             ]);
         }
     }
-
-    public function hapusKost(User $user, string $id): bool
-    {
-        /** @var Kost $kost */
-        $kost = $this->kostRepository->findOrFail($id, ['media']);
-
-        Gate::forUser($user)->authorize('delete', $kost);
-
-        foreach ($kost->media as $media) {
-            $this->fileStorage->delete($media->file_path);
-        }
-
-        return $this->kostRepository->delete($kost);
-    }
-
-    public function filterKost(array $filters, int $perPage = 10): LengthAwarePaginator
-    {
-        return $this->kostRepository->filter($filters, $perPage);
-    }
-
-    public function lihatKostOwner(User $user, int $perPage = 15): LengthAwarePaginator
-{
-    return $this->kostRepository->paginateByOwner(
-        $user->id,
-        $perPage
-    );
-}
-
-public function getOwnerKostByUserId(User $user)
-{
-    return $this->kostRepository->getOwnerKostByUserId(
-        $user->id
-    );
-}
-
-public function rent(
-        User $user,
-        string $kostId,
-        array $data
-    ): KostUser {
-        if (!$this->reservasiService) {
-            throw new \RuntimeException(
-                'ReservasiService belum tersedia.'
-            );
-        }
-
-   
-        $kost = $this->kostRepository->findOrFail($kostId);
-
-       
-        if (strtolower(trim($kost->status_kamar ?? '')) === 'penuh') {
-            throw ValidationException::withMessages([
-                'kost_id' => [
-                    'Maaf, kamar kost ini sudah penuh dan tidak dapat disewa.'
-                ],
-            ]);
-        }
-
-        if ($this->kostRepository->hasActiveRentByUser($user->id)) {
-            throw ValidationException::withMessages([
-                'user_id' => [
-                    'Anda sudah memiliki pengajuan sewa atau kost yang sedang aktif.'
-                ],
-            ]);
-        }
-
-        return $this->reservasiService->ajukanSewa(
-            $user,
-            $kostId,
-            $data
-        );
-    }
-    
 }

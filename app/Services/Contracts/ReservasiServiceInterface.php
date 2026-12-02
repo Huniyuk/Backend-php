@@ -13,4 +13,8 @@ interface ReservasiServiceInterface
     public function ubahStatusReservasi(User $actor, string $idOrKostId, array $data): KostUser;
 
     public function lihatReservasiOwner(User $owner, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    public function lihatReservasiTenant(User $tenant, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    public function lihatDetailReservasiTenant(User $tenant, string $id): KostUser;
 }

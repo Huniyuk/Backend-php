@@ -13,6 +13,7 @@ use App\Repositories\Interfaces\KategoriRepositoryInterface;
 use App\Repositories\Interfaces\KostRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class KostRepository extends BaseRepository implements KostRepositoryInterface
@@ -24,6 +25,13 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         'media',
         'kamars.media',
         'kamars.fasilitas',
+    ];
+
+    protected const RENT_RELATIONS = [
+        'user',
+        'kost.user',
+        'kamar',
+        'tagihan.transaksiTerbaru',
     ];
 
     public function __construct(
@@ -89,11 +97,12 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
             'sisa_kamar'                => $data['sisa_kamar'] ?? null,
         ]);
 
-     
-        OwnerKost::create([
-            'user_id' => $kost->user_id,
-            'kost_id' => $kost->kost_id,
-        ]);
+        if (!empty($kost->user_id)) {
+            OwnerKost::query()->firstOrCreate([
+                'user_id' => $kost->user_id,
+                'kost_id' => $kost->kost_id,
+            ]);
+        }
 
         if ($fasilitas) {
             FasilitasKost::create([
@@ -114,24 +123,27 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
 
     public function updateKost(string $id, array $data): Kost
     {
-        $updateData = array_filter([
-            'nama_kost'                 => $data['nama_kost'] ?? null,
-            'jumlah_kamar'              => $data['jumlah_kamar'] ?? null,
-            'status_kamar'              => $data['status_kamar'] ?? null,
-            'alamat'                    => $data['alamat'] ?? null,
-            'harga'                     => $data['harga'] ?? null,
-            'biaya_listrik_air'         => $data['biaya_listrik_air'] ?? null,
-            'biaya_kebersihan_keamanan' => $data['biaya_kebersihan_keamanan'] ?? null,
-            'diskon_persen'             => $data['diskon_persen'] ?? null,
-            'diskon_nominal'            => $data['diskon_nominal'] ?? null,
-            'kapasitas_per_kamar'       => $data['kapasitas_per_kamar'] ?? null,
-            'deskripsi'                 => $data['deskripsi'] ?? null,
-            'status_verifikasi'         => $data['status_verifikasi'] ?? null,
-            'catatan_admin'             => $data['catatan_admin'] ?? null,
-            'foto_kost'                 => $data['foto_kost'] ?? null,
-            'kategori_id'               => $data['kategori_id'] ?? null,
-            'sisa_kamar'                => $data['sisa_kamar'] ?? null,
-        ], fn (mixed $val): bool => !is_null($val));
+        $allowedKeys = [
+            'nama_kost',
+            'jumlah_kamar',
+            'status_kamar',
+            'alamat',
+            'harga',
+            'biaya_listrik_air',
+            'biaya_kebersihan_keamanan',
+            'diskon_persen',
+            'diskon_nominal',
+            'kapasitas_per_kamar',
+            'deskripsi',
+            'status_verifikasi',
+            'catatan_admin',
+            'foto_kost',
+            'kategori_id',
+            'sisa_kamar',
+        ];
+
+        $updateData = array_intersect_key($data, array_flip($allowedKeys));
+        $updateData = array_filter($updateData, fn (mixed $val): bool => !is_null($val));
 
         /** @var Kost $updated */
         $updated = $this->update($id, $updateData);
@@ -145,12 +157,12 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
 
         return $this->model->newQuery()
             ->with(self::DETAIL_RELATIONS)
-            ->when($filters['harga_min'] ?? null, fn ($q, $min) => $q->where('harga', '>=', $min))
-            ->when($filters['harga_max'] ?? null, fn ($q, $max) => $q->where('harga', '<=', $max))
-            ->when($filters['nama_kategori'] ?? null, function ($q, $kategori) {
-                $q->whereHas('kategori', fn ($sub) => $sub->where('nama_kategori', 'LIKE', "%{$kategori}%"));
+            ->when($filters['harga_min'] ?? null, fn (Builder $q, mixed $min) => $q->where('harga', '>=', $min))
+            ->when($filters['harga_max'] ?? null, fn (Builder $q, mixed $max) => $q->where('harga', '<=', $max))
+            ->when($filters['nama_kategori'] ?? null, function (Builder $q, string $kategori) {
+                $q->whereHas('kategori', fn (Builder $sub) => $sub->where('nama_kategori', 'LIKE', "%{$kategori}%"));
             })
-            ->when($filters['alamat'] ?? null, fn ($q, $alamat) => $q->where('alamat', 'LIKE', "%{$alamat}%"))
+            ->when($filters['alamat'] ?? null, fn (Builder $q, string $alamat) => $q->where('alamat', 'LIKE', "%{$alamat}%"))
             ->latest()
             ->paginate($perPage);
     }
@@ -159,7 +171,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
     {
         return $this->model->newQuery()
             ->where('kost_id', $kostId)
-            ->where('user_id', $userId)
+            ->where(fn (Builder $q) => $this->scopeOwnedBy($q, $userId))
             ->exists();
     }
 
@@ -265,12 +277,12 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
     {
         $kostUser = KostUser::query()->create($data);
 
-        return $kostUser->fresh(['user', 'kost.user', 'kamar', 'tagihan']);
+        return $kostUser->fresh(self::RENT_RELATIONS);
     }
 
     public function findRentByIdOrKost(string $idOrKostId): KostUser
     {
-        $query = KostUser::query()->with(['user', 'kost.user', 'kamar', 'tagihan']);
+        $query = KostUser::query()->with(self::RENT_RELATIONS);
 
         if (is_numeric($idOrKostId)) {
             $query->where('id', (int) $idOrKostId);
@@ -288,7 +300,7 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
             fn (mixed $val): bool => !is_null($val)
         ));
 
-        return $kostUser->fresh(['user', 'kost.user', 'kamar', 'tagihan']);
+        return $kostUser->fresh(self::RENT_RELATIONS);
     }
 
     public function getReservasiByOwner(string $ownerId, array $filters = [], int $perPage = 15): LengthAwarePaginator
@@ -296,9 +308,73 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         $perPage = min(max($perPage, 1), 100);
 
         $query = KostUser::query()
-            ->with(['user', 'kost', 'kamar', 'tagihan.transaksiTerbaru'])
-            ->whereHas('kost', fn (Builder $q) => $q->where('user_id', $ownerId));
+            ->with(self::RENT_RELATIONS)
+            ->whereHas('kost', fn (Builder $q) => $this->scopeOwnedBy($q, $ownerId));
 
+        $this->applyReservasiFilters($query, $filters);
+
+        return $query->latest()->paginate($perPage);
+    }
+
+    public function getReservasiByTenant(string $tenantId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $perPage = min(max($perPage, 1), 100);
+
+        $query = KostUser::query()
+            ->with(self::RENT_RELATIONS)
+            ->where('user_id', $tenantId);
+
+        $this->applyReservasiFilters($query, $filters);
+
+        return $query->latest()->paginate($perPage);
+    }
+
+    public function findRentByIdForTenant(string $id, string $tenantId): KostUser
+    {
+        $query = KostUser::query()
+            ->with(self::RENT_RELATIONS)
+            ->where('user_id', $tenantId);
+
+        if (is_numeric($id)) {
+            $query->where('id', (int) $id);
+        } else {
+            $query->where('kost_id', $id);
+        }
+
+        return $query->latest()->firstOrFail();
+    }
+
+    public function paginateByOwner(string $userId, int $perPage = 15): LengthAwarePaginator
+    {
+        $perPage = min(max($perPage, 1), 100);
+
+        return $this->model->newQuery()
+            ->with(self::DETAIL_RELATIONS)
+            ->where(fn (Builder $q) => $this->scopeOwnedBy($q, $userId))
+            ->latest()
+            ->paginate($perPage);
+    }
+
+    public function getOwnerKostByUserId(string $userId): Collection
+    {
+        return OwnerKost::query()
+            ->with([
+                'user',
+                'kost' => fn ($q) => $q->with(self::DETAIL_RELATIONS),
+            ])
+            ->where('user_id', $userId)
+            ->latest()
+            ->get();
+    }
+
+    protected function scopeOwnedBy(Builder $query, string $userId): void
+    {
+        $query->where('user_id', $userId)
+            ->orWhereHas('ownerKosts', fn (Builder $oq) => $oq->where('user_id', $userId));
+    }
+
+    protected function applyReservasiFilters(Builder $query, array $filters): void
+    {
         if (!empty($filters['status']) && $filters['status'] !== 'semua') {
             $query->where('status', 'LIKE', "%{$filters['status']}%");
         }
@@ -321,32 +397,5 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
                 $query->whereHas('tagihan', fn (Builder $t) => $t->where('status', $statusPembayaran));
             }
         }
-
-        return $query->latest()->paginate($perPage);
     }
-
-
-    public function paginateByOwner(string $userId, int $perPage = 15): LengthAwarePaginator
-{
-    $perPage = min(max($perPage, 1), 100);
-
-    return $this->model->newQuery()
-        ->with(self::DETAIL_RELATIONS)
-        ->whereIn('kost_id', function ($query) use ($userId) {
-            $query->select('kost_id')
-                ->from('owner_kost')
-                ->where('user_id', $userId);
-        })
-        ->latest()
-        ->paginate($perPage);
-}
-
-
-public function getOwnerKostByUserId(string $userId)
-{
-    return OwnerKost::query()
-        ->with('kost')
-        ->where('user_id', $userId)
-        ->get();
-}
 }

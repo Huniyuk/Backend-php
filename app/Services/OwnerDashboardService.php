@@ -13,7 +13,10 @@ class OwnerDashboardService implements OwnerDashboardServiceInterface
     {
         $kosts = Kost::query()
             ->with('kamars')
-            ->where('user_id', $owner->id)
+            ->where(function ($q) use ($owner): void {
+                $q->where('user_id', $owner->id)
+                    ->orWhereHas('ownerKosts', fn ($oq) => $oq->where('user_id', $owner->id));
+            })
             ->when($kostId, fn ($q) => $q->where('kost_id', $kostId))
             ->get();
 

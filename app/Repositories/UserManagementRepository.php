@@ -61,6 +61,53 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
         return $query->paginate($perPage);
     }
 
+    public function getTenants(?string $ownerId = null, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $perPage = min(max($perPage, 1), 100);
+        $query = $this->buildTenantQuery($ownerId)->latest();
+
+        if (!empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone_number', 'like', "%{$search}%");
+            });
+        }
+
+        return $query->paginate($perPage);
+    }
+
+    public function findTenantDetail(string $id, ?string $ownerId = null): ?User
+    {
+        return $this->buildTenantQuery($ownerId)
+            ->where('id', $id)
+            ->first();
+    }
+
+    protected function buildTenantQuery(?string $ownerId): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = $this->model->newQuery()
+            ->whereHas('roles', fn ($q) => $q->where('name', RoleName::PENGHUNI_KOS->value));
+
+        if ($ownerId === null) {
+            return $query->with(['kostUsers.kost', 'kostUsers.kamar', 'kostUsers.tagihan']);
+        }
+
+        $ownerScope = function ($kostQuery) use ($ownerId): void {
+            $kostQuery->where('user_id', $ownerId)
+                ->orWhereHas('ownerKosts', fn ($oq) => $oq->where('user_id', $ownerId));
+        };
+
+        return $query
+            ->whereHas('kostUsers.kost', $ownerScope)
+            ->with(['kostUsers' => function ($q) use ($ownerScope) {
+                $q->with(['kost', 'kamar', 'tagihan'])
+                    ->whereHas('kost', $ownerScope)
+                    ->latest();
+            }]);
+    }
+
     public function getUserCounters(): array
     {
         $totalAkun = $this->model->newQuery()->count();

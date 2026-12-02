@@ -25,6 +25,25 @@ class UserManagementService implements UserManagementServiceInterface
         return $this->userRepository->getAllUsers($filters, $perPage);
     }
 
+    public function getTenants(User $actor, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $ownerId = $actor->hasRole(RoleName::ADMIN->value) ? null : $actor->id;
+
+        return $this->userRepository->getTenants($ownerId, $filters, $perPage);
+    }
+
+    public function getTenantDetail(User $actor, string $id): User
+    {
+        $ownerId = $actor->hasRole(RoleName::ADMIN->value) ? null : $actor->id;
+        $tenant = $this->userRepository->findTenantDetail($id, $ownerId);
+
+        if (!$tenant) {
+            throw new ModelNotFoundException('Data penghuni tidak ditemukan.');
+        }
+
+        return $tenant;
+    }
+
     public function getUserCounters(): array
     {
         return $this->userRepository->getUserCounters();
