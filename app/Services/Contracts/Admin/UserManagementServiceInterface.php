@@ -10,6 +10,10 @@ interface UserManagementServiceInterface
 {
     public function getUsers(array $filters = [], int $perPage = 10): LengthAwarePaginator;
 
+    public function getTenants(User $actor, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    public function getTenantDetail(User $actor, string $id): User;
+
     public function getUserCounters(): array;
 
     public function getUserDetail(string $id): User;

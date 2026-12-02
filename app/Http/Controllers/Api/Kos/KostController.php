@@ -11,13 +11,12 @@ use App\Http\Requests\VerifikasiRequest;
 use App\Http\Resources\DetailkostResource;
 use App\Http\Resources\KostResource;
 use App\Http\Resources\KostUserResource;
+use App\Http\Resources\OwnerKostResource;
 use App\Http\Resources\ReservarsiResource;
 use App\Services\Contracts\KostServiceInterface;
 use App\Services\Contracts\ReservasiServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Helpers\ResponseHandler;
-use App\Http\Resources\OwnerKostResource;
 
 class KostController extends Controller
 {
@@ -80,11 +79,13 @@ class KostController extends Controller
         return $this->viewDetail($id);
     }
 
-    public function update(KostRequest $request, string $id): JsonResponse
+    public function update(KostRequest $request, ?string $id = null): JsonResponse
     {
-        $data = array_merge($request->validated(), [
-        'kost_id' => $id,
-    ]);
+        $data = $request->validated();
+        if (!empty($id)) {
+            $data['kost_id'] = $id;
+        }
+
         $kost = $this->kostService->ubahKost(
             $request->user(),
             $data,
@@ -129,17 +130,17 @@ class KostController extends Controller
 
     public function rent(string $id, RentKostRequest $request): JsonResponse
     {
-          $sewa = $this->kostService->rent(
-        $request->user(),
-        $id,
-        $request->validated()
-    );
+        $sewa = $this->reservasiService->ajukanSewa(
+            $request->user(),
+            $id,
+            $request->validated()
+        );
 
-    return $this->successResponse(
-        new KostUserResource($sewa),
-        'Pengajuan sewa kost berhasil dikirim.',
-        201
-    );
+        return $this->successResponse(
+            new KostUserResource($sewa),
+            'Pengajuan sewa kost berhasil dikirim.',
+            201
+        );
     }
 
     public function updateRent(string $id, UpdateStatus $request): JsonResponse
@@ -151,18 +152,60 @@ class KostController extends Controller
 
     public function viewReservarsiAll(Request $request): JsonResponse
     {
+        return $this->respondOwnerReservations($request, 'Daftar reservasi kost berhasil dimuat.');
+    }
+
+    public function filterReservarsi(Request $request): JsonResponse
+    {
+        return $this->respondOwnerReservations($request, 'Daftar reservasi kost berhasil difilter.');
+    }
+
+    public function viewTenantReservations(Request $request): JsonResponse
+    {
         $filters = $request->only(['status', 'status_pembayaran', 'kost_id']);
         $perPage = (int) $request->query('per_page', 15);
-        $reservasi = $this->reservasiService->lihatReservasiOwner($request->user(), $filters, $perPage);
+        $reservasi = $this->reservasiService->lihatReservasiTenant($request->user(), $filters, $perPage);
 
         return $this->paginatedResponse(
             $reservasi,
             ReservarsiResource::collection($reservasi),
-            'Daftar reservasi kost berhasil dimuat.'
+            'Daftar reservasi saya berhasil dimuat.'
         );
     }
 
-    public function filterReservarsi(Request $request): JsonResponse
+    public function showTenantReservation(Request $request, string $id): JsonResponse
+    {
+        $reservasi = $this->reservasiService->lihatDetailReservasiTenant($request->user(), $id);
+
+        return $this->successResponse(
+            new ReservarsiResource($reservasi),
+            'Detail reservasi berhasil dimuat.'
+        );
+    }
+
+    public function lihatKostOwner(Request $request): JsonResponse
+    {
+        $perPage = (int) $request->query('per_page', 15);
+        $kosts = $this->kostService->lihatKostOwner($request->user(), $perPage);
+
+        return $this->paginatedResponse(
+            $kosts,
+            KostResource::collection($kosts),
+            'Data kost milik owner berhasil dimuat.'
+        );
+    }
+
+    public function getOwnerKostByUserId(Request $request): JsonResponse
+    {
+        $ownerKosts = $this->kostService->getOwnerKostByUserId($request->user());
+
+        return $this->successResponse(
+            OwnerKostResource::collection($ownerKosts),
+            'Data relasi owner dan kost berhasil dimuat.'
+        );
+    }
+
+    protected function respondOwnerReservations(Request $request, string $message): JsonResponse
     {
         $filters = $request->only(['status', 'status_pembayaran', 'kost_id']);
         $perPage = (int) $request->query('per_page', 15);
@@ -171,7 +214,7 @@ class KostController extends Controller
         return $this->paginatedResponse(
             $reservasi,
             ReservarsiResource::collection($reservasi),
-            'Daftar reservasi kost berhasil difilter.'
+            $message
         );
     }
 
@@ -181,30 +224,4 @@ class KostController extends Controller
 
         return is_array($media) ? array_values(array_filter($media)) : ($media ? [$media] : []);
     }
-
-    public function lihatKostOwner(Request $request)
-{
-    $kost = $this->kostService->lihatKostOwner(
-        $request->user()
-    );
-
-    return ResponseHandler::success(
-        'data kost dari owner',
-        OwnerKostResource::collection($kost)
-        
-
-    );
-}
-
-public function getOwnerKostByUserId(Request $request): JsonResponse
-{
-    $kost = $this->kostService->getOwnerKostByUserId(
-        $request->user()
-    );
-
-    return ResponseHandler::success(
-        'Data relasi owner dan kost berhasil dimuat.',
-        OwnerKostResource::collection($kost)
-    );
-}
 }

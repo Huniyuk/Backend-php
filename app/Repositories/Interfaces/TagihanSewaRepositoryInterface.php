@@ -19,6 +19,10 @@ interface TagihanSewaRepositoryInterface extends BaseRepositoryInterface
 
     public function getStatistikByUser(string $userId): array;
 
+    public function getRiwayatByOwner(string $ownerId, array $filters = [], int $perPage = 10): LengthAwarePaginator;
+
+    public function getStatistikByOwner(string $ownerId): array;
+
     public function createTransaksi(array $data): TransaksiPembayaran;
 
     public function findTransaksiByOrderId(string $orderId): ?TransaksiPembayaran;

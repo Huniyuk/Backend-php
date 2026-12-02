@@ -2,23 +2,28 @@
 
 namespace App\Http\Resources;
 
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class PenghuniResource extends JsonResource
 {
     /**
      * Transform the resource into an array.
+     *
+     * @return array<string, mixed>
      */
-    public function toArray($request): array
+    public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
-            'nama' => $this->name,
-            'email' => $this->email,
-            'telepon' => $this->phone_number,
-            'avatar' => $this->avatar,
-            'created_at' => $this->created_at ? $this->created_at->toISOString() : null,
-            'updated_at' => $this->updated_at ? $this->updated_at->toISOString() : null,
+            'id'         => $this->id,
+            'nama'       => $this->name,
+            'email'      => $this->email,
+            'telepon'    => $this->phone_number,
+            'avatar'     => $this->avatar ? Storage::disk('public')->url($this->avatar) : null,
+            'sewa'       => $this->whenLoaded('kostUsers', fn () => KostUserResource::collection($this->kostUsers)),
+            'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }

@@ -65,6 +65,11 @@ class Kost extends Model
         return $this->hasMany(KostUser::class, 'kost_id', 'kost_id');
     }
 
+    public function ownerKosts(): HasMany
+    {
+        return $this->hasMany(OwnerKost::class, 'kost_id', 'kost_id');
+    }
+
     public function kategori(): BelongsTo
     {
         return $this->belongsTo(

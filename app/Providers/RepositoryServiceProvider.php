@@ -24,8 +24,10 @@ use App\Repositories\NotifikasiRepository;
 use App\Repositories\TagihanSewaRepository;
 use App\Repositories\UlasanRepository;
 use App\Repositories\UserManagementRepository;
+use App\Services\Admin\AdminDashboardService;
 use App\Services\Admin\UserManagementService;
 use App\Services\Auth\AuthService;
+use App\Services\Contracts\Admin\AdminDashboardServiceInterface;
 use App\Services\Contracts\Admin\UserManagementServiceInterface;
 use App\Services\Contracts\Auth\AuthServiceInterface;
 use App\Services\Contracts\FasilitasServiceInterface;
@@ -83,6 +85,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(FileStorageServiceInterface::class, FileStorageService::class);
         $this->app->bind(AuthServiceInterface::class, AuthService::class);
         $this->app->bind(UserManagementServiceInterface::class, UserManagementService::class);
+        $this->app->bind(AdminDashboardServiceInterface::class, AdminDashboardService::class);
         $this->app->bind(KostServiceInterface::class, KostService::class);
         $this->app->bind(KamarServiceInterface::class, KamarService::class);
         $this->app->bind(ReservasiServiceInterface::class, ReservasiService::class);

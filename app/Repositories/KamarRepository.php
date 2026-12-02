@@ -58,7 +58,10 @@ class KamarRepository extends BaseRepository implements KamarRepositoryInterface
         $perPage = min(max($perPage, 1), 100);
         $query = $this->model->newQuery()
             ->with(self::DEFAULT_RELATIONS)
-            ->whereHas('kost', fn (Builder $q) => $q->where('user_id', $ownerId));
+            ->whereHas('kost', function (Builder $q) use ($ownerId): void {
+                $q->where('user_id', $ownerId)
+                    ->orWhereHas('ownerKosts', fn (Builder $oq) => $oq->where('user_id', $ownerId));
+            });
 
         $this->applyFilters($query, $filters);
 

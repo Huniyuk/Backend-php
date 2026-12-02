@@ -469,4 +469,87 @@ class TagihanPembayaranTest extends TestCase
             ->assertStatus(403)
             ->assertJson(['success' => false]);
     }
+
+    public function test_midtrans_webhook_verifies_signature_key_when_server_key_configured(): void
+    {
+        config(['services.midtrans.server_key' => 'SB-Mid-server-secret-test']);
+
+        $tagihan = TagihanSewa::create([
+            'user_id'              => $this->penghuni->id,
+            'kost_id'              => $this->kost->kost_id,
+            'kamar_nomor'          => 'Kamar 204',
+            'periode_sewa_mulai'   => '2024-05-01',
+            'periode_sewa_selesai' => '2024-05-31',
+            'jatuh_tempo'          => now()->addDays(7),
+            'biaya_sewa'           => 1800000,
+            'status'               => StatusTagihan::SEDANG_DIPROSES->value,
+        ]);
+
+        $orderId = 'HNY-SIG-TEST-001';
+
+        TransaksiPembayaran::create([
+            'tagihan_id'        => $tagihan->id,
+            'order_id'          => $orderId,
+            'metode_pembayaran' => MetodePembayaran::BCA_VA->value,
+            'tipe_pembayaran'   => 'bank_transfer',
+            'nominal'           => 1800000,
+            'status_transaksi'  => StatusTransaksi::PENDING->value,
+        ]);
+
+        $this->postJson('/api/payment/midtrans/webhook', [
+            'order_id'           => $orderId,
+            'status_code'        => '200',
+            'gross_amount'       => '1800000.00',
+            'transaction_status' => 'settlement',
+            'fraud_status'       => 'accept',
+            'signature_key'      => 'invalid-signature',
+        ])->assertStatus(403)
+            ->assertJson(['success' => false]);
+
+        $validSignature = hash('sha512', $orderId . '200' . '1800000.00' . 'SB-Mid-server-secret-test');
+
+        $this->postJson('/api/payment/midtrans/webhook', [
+            'order_id'           => $orderId,
+            'status_code'        => '200',
+            'gross_amount'       => '1800000.00',
+            'transaction_status' => 'settlement',
+            'fraud_status'       => 'accept',
+            'signature_key'      => $validSignature,
+        ])->assertStatus(200)
+            ->assertJson(['success' => true]);
+    }
+
+    public function test_checkout_reports_invalid_midtrans_credentials_explicitly(): void
+    {
+        config([
+            'services.midtrans.server_key'            => 'SB-Mid-server-invalid',
+            'services.midtrans.is_production'         => false,
+            'services.midtrans.force_http_in_testing' => true,
+        ]);
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.sandbox.midtrans.com/v2/charge' => \Illuminate\Support\Facades\Http::response([
+                'status_code'    => '401',
+                'status_message' => 'Access denied due to unauthorized transaction, please check client or server key',
+            ], 401),
+        ]);
+
+        $tagihan = TagihanSewa::create([
+            'user_id'              => $this->penghuni->id,
+            'kost_id'              => $this->kost->kost_id,
+            'kamar_nomor'          => 'Kamar 204',
+            'periode_sewa_mulai'   => '2024-05-01',
+            'periode_sewa_selesai' => '2024-05-31',
+            'jatuh_tempo'          => now()->addDays(7),
+            'biaya_sewa'           => 1800000,
+            'status'               => StatusTagihan::MENUNGGU_PEMBAYARAN->value,
+        ]);
+
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->postJson("/api/tenant/invoices/{$tagihan->id}/checkout", [
+                'metode_pembayaran' => MetodePembayaran::BCA_VA->value,
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+    }
 }

@@ -6,21 +6,32 @@ use App\Enums\MetodePembayaran;
 use App\Models\TagihanSewa;
 use App\Services\Contracts\PaymentGatewayServiceInterface;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class MidtransPaymentService implements PaymentGatewayServiceInterface
 {
     protected string $serverKey;
+    protected string $clientKey;
+    protected string $merchantId;
     protected bool $isProduction;
     protected string $baseUrl;
 
     public function __construct()
     {
-        $this->serverKey = (string) (config('services.midtrans.server_key') ?: 'SB-Mid-server-test-key');
+        $this->serverKey = trim((string) config('services.midtrans.server_key', ''));
+        $this->clientKey = trim((string) config('services.midtrans.client_key', ''));
+        $this->merchantId = trim((string) config('services.midtrans.merchant_id', ''));
         $this->isProduction = (bool) config('services.midtrans.is_production', false);
         $this->baseUrl = $this->isProduction
             ? 'https://api.midtrans.com/v2'
             : 'https://api.sandbox.midtrans.com/v2';
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->serverKey !== '';
     }
 
     public function createCharge(TagihanSewa $tagihan, string $metode): array
@@ -55,31 +66,54 @@ class MidtransPaymentService implements PaymentGatewayServiceInterface
         $deeplinkUrl = $paymentDefaults['deeplink_url'];
         $rawResponse = $payload;
 
-        if (!app()->environment('testing') && !empty(config('services.midtrans.server_key'))) {
-            try {
-                $response = Http::withBasicAuth($this->serverKey, '')
-                    ->timeout(10)
-                    ->post($this->baseUrl . '/charge', $payload);
+        if ($this->isConfigured() && (!app()->environment('testing') || config('services.midtrans.force_http_in_testing', false))) {
+            $response = Http::withBasicAuth($this->serverKey, '')
+                ->acceptJson()
+                ->asJson()
+                ->timeout(10)
+                ->post($this->baseUrl . '/charge', $payload);
 
-                if ($response->successful()) {
-                    $json = $response->json();
-                    $rawResponse = $json;
+            $json = $response->json() ?? [];
+            $statusCode = (string) ($json['status_code'] ?? $response->status());
 
-                    if (!empty($json['va_numbers'][0]['va_number'])) {
-                        $nomorVa = $json['va_numbers'][0]['va_number'];
-                    } elseif (!empty($json['bill_key'])) {
-                        $nomorVa = $json['biller_code'] . ' ' . $json['bill_key'];
-                    }
+            if ($response->failed() || !in_array($statusCode, ['200', '201', '202'], true)) {
+                $statusMessage = $json['status_message'] ?? 'Gagal menghubungi gateway pembayaran Midtrans.';
 
-                    foreach ($json['actions'] ?? [] as $action) {
-                        if ($action['name'] === 'generate-qr-code') {
-                            $qrCodeUrl = $action['url'];
-                        } elseif ($action['name'] === 'deeplink-redirect') {
-                            $deeplinkUrl = $action['url'];
-                        }
-                    }
+                Log::error('Midtrans charge failed', [
+                    'order_id'       => $orderId,
+                    'http_status'    => $response->status(),
+                    'status_code'    => $statusCode,
+                    'status_message' => $statusMessage,
+                    'is_production'  => $this->isProduction,
+                ]);
+
+                if ($statusCode === '401' || $response->status() === 401) {
+                    throw new UnprocessableEntityHttpException(
+                        'Kredensial Midtrans (MIDTRANS_SERVER_KEY / mode sandbox-production) tidak valid: ' . $statusMessage
+                    );
                 }
-            } catch (\Throwable) {
+
+                throw new UnprocessableEntityHttpException(
+                    "Pembayaran Midtrans gagal diproses ({$statusCode}): {$statusMessage}"
+                );
+            }
+
+            $rawResponse = $json;
+
+            if (!empty($json['va_numbers'][0]['va_number'])) {
+                $nomorVa = $json['va_numbers'][0]['va_number'];
+            } elseif (!empty($json['permata_va_number'])) {
+                $nomorVa = $json['permata_va_number'];
+            } elseif (!empty($json['bill_key'])) {
+                $nomorVa = trim(($json['biller_code'] ?? '') . ' ' . $json['bill_key']);
+            }
+
+            foreach ($json['actions'] ?? [] as $action) {
+                if (($action['name'] ?? null) === 'generate-qr-code') {
+                    $qrCodeUrl = $action['url'] ?? $qrCodeUrl;
+                } elseif (($action['name'] ?? null) === 'deeplink-redirect') {
+                    $deeplinkUrl = $action['url'] ?? $deeplinkUrl;
+                }
             }
         }
 
@@ -98,12 +132,16 @@ class MidtransPaymentService implements PaymentGatewayServiceInterface
 
     public function verifyWebhookSignature(array $payload): bool
     {
-        $orderId = $payload['order_id'] ?? '';
-        $statusCode = $payload['status_code'] ?? '';
-        $grossAmount = $payload['gross_amount'] ?? '';
-        $signatureKey = $payload['signature_key'] ?? '';
+        if (!$this->isConfigured()) {
+            return false;
+        }
 
-        if (empty($orderId) || empty($statusCode) || empty($grossAmount) || empty($signatureKey)) {
+        $orderId = (string) ($payload['order_id'] ?? '');
+        $statusCode = (string) ($payload['status_code'] ?? '');
+        $grossAmount = (string) ($payload['gross_amount'] ?? '');
+        $signatureKey = (string) ($payload['signature_key'] ?? '');
+
+        if ($orderId === '' || $statusCode === '' || $grossAmount === '' || $signatureKey === '') {
             return false;
         }
 
@@ -118,6 +156,9 @@ class MidtransPaymentService implements PaymentGatewayServiceInterface
     private function buildPaymentTypePayload(array &$payload, string $metode, string $orderId, ?string $phoneNumber): array
     {
         $suffix = substr((string) time(), -8);
+        $simulatorBase = $this->isProduction
+            ? 'https://api.midtrans.com'
+            : 'https://simulator.sandbox.midtrans.com';
 
         return match ($metode) {
             MetodePembayaran::BCA_VA->value => $this->bankTransferPayload(
@@ -137,17 +178,17 @@ class MidtransPaymentService implements PaymentGatewayServiceInterface
                 $payload['payment_type'] = 'qris';
                 $payload['qris'] = ['acquirer' => 'gopay'];
 
-                return ['tipe_pembayaran' => 'qris', 'bank' => null, 'nomor_va' => null, 'qr_code_url' => "https://api.sandbox.midtrans.com/v2/qris/{$orderId}/qr-code", 'deeplink_url' => null];
+                return ['tipe_pembayaran' => 'qris', 'bank' => null, 'nomor_va' => null, 'qr_code_url' => "{$this->baseUrl}/qris/{$orderId}/qr-code", 'deeplink_url' => null];
             })(),
-            MetodePembayaran::GOPAY->value => (function () use (&$payload): array {
+            MetodePembayaran::GOPAY->value => (function () use (&$payload, $simulatorBase): array {
                 $payload['payment_type'] = 'gopay';
 
-                return ['tipe_pembayaran' => 'gopay', 'bank' => null, 'nomor_va' => null, 'qr_code_url' => null, 'deeplink_url' => 'https://simulator.sandbox.midtrans.com/gopay/partner/app/payment-pin?id=' . Str::uuid()];
+                return ['tipe_pembayaran' => 'gopay', 'bank' => null, 'nomor_va' => null, 'qr_code_url' => null, 'deeplink_url' => "{$simulatorBase}/gopay/partner/app/payment-pin?id=" . Str::uuid()];
             })(),
-            MetodePembayaran::SHOPEEPAY->value => (function () use (&$payload): array {
+            MetodePembayaran::SHOPEEPAY->value => (function () use (&$payload, $simulatorBase): array {
                 $payload['payment_type'] = 'shopeepay';
 
-                return ['tipe_pembayaran' => 'shopeepay', 'bank' => null, 'nomor_va' => null, 'qr_code_url' => null, 'deeplink_url' => 'https://simulator.sandbox.midtrans.com/shopeepay/partner/app/payment-pin?id=' . Str::uuid()];
+                return ['tipe_pembayaran' => 'shopeepay', 'bank' => null, 'nomor_va' => null, 'qr_code_url' => null, 'deeplink_url' => "{$simulatorBase}/shopeepay/partner/app/payment-pin?id=" . Str::uuid()];
             })(),
             default => ['tipe_pembayaran' => 'bank_transfer', 'bank' => null, 'nomor_va' => null, 'qr_code_url' => null, 'deeplink_url' => null],
         };

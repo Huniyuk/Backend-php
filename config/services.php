@@ -36,10 +36,16 @@ return [
     ],
 
     'midtrans' => [
-        'server_key'    => env('MIDTRANS_SERVER_KEY'),
-        'client_key'    => env('MIDTRANS_CLIENT_KEY'),
-        'merchant_id'   => env('MIDTRANS_MERCHANT_ID'),
-        'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+        'server_key'    => trim((string) env('MIDTRANS_SERVER_KEY', '')),
+        'client_key'    => trim((string) env('MIDTRANS_CLIENT_KEY', '')),
+        'merchant_id'   => trim((string) env('MIDTRANS_MERCHANT_ID', '')),
+        'is_production' => filter_var(env('MIDTRANS_IS_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN),
+        'snap_url'      => env(
+            'MIDTRANS_SNAP_URL',
+            filter_var(env('MIDTRANS_IS_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN)
+                ? 'https://app.midtrans.com/snap/snap.js'
+                : 'https://app.sandbox.midtrans.com/snap/snap.js'
+        ),
     ],
 
     'whatsapp' => [

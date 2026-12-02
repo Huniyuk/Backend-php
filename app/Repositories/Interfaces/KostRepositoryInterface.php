@@ -5,6 +5,7 @@ namespace App\Repositories\Interfaces;
 use App\Models\Kost;
 use App\Models\KostUser;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 interface KostRepositoryInterface extends BaseRepositoryInterface
 {
@@ -44,6 +45,12 @@ interface KostRepositoryInterface extends BaseRepositoryInterface
     public function updateRentRecord(KostUser $kostUser, array $data): KostUser;
 
     public function getReservasiByOwner(string $ownerId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    public function getReservasiByTenant(string $tenantId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+
+    public function findRentByIdForTenant(string $id, string $tenantId): KostUser;
+
     public function paginateByOwner(string $userId, int $perPage = 15): LengthAwarePaginator;
-    public function getOwnerKostByUserId(string $userId);
+
+    public function getOwnerKostByUserId(string $userId): Collection;
 }
