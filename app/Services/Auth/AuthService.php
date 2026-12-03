@@ -157,9 +157,19 @@ class AuthService implements AuthServiceInterface
 
     public function updateProfile(User $user, array $data, ?UploadedFile $avatar = null): User
     {
+        $oldAvatar = $user->avatar;
+        $shouldRemoveAvatar = filter_var($data['remove_avatar'] ?? $data['hapus_avatar'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $avatarExplicitlyNull = array_key_exists('avatar', $data) && $data['avatar'] === null;
+        unset($data['remove_avatar'], $data['hapus_avatar']);
+
         if ($avatar) {
-            $this->fileStorage->delete($user->avatar);
             $data['avatar'] = $this->fileStorage->storeAvatar($avatar);
+        } elseif (!empty($data['avatar']) && is_string($data['avatar']) && str_starts_with($data['avatar'], 'data:image/')) {
+            $data['avatar'] = $this->storeBase64Avatar($data['avatar']);
+        } elseif ($shouldRemoveAvatar || $avatarExplicitlyNull) {
+            $data['avatar'] = null;
+        } else {
+            unset($data['avatar']);
         }
 
         if ($user->hasRole(RoleName::OWNER_KOS) && array_key_exists('nama_kos', $data) && !empty($data['nama_kos'])) {
@@ -172,7 +182,49 @@ class AuthService implements AuthServiceInterface
             $this->authRepository->update($user, $updateFields);
         }
 
+        if ((array_key_exists('avatar', $updateFields) && $oldAvatar && $oldAvatar !== $updateFields['avatar'])) {
+            $this->fileStorage->delete($oldAvatar);
+        }
+
         return $user->fresh(['roles', 'kost']);
+    }
+
+    private function storeBase64Avatar(string $dataUri): ?string
+    {
+        if (!preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i', $dataUri, $matches)) {
+            throw ValidationException::withMessages([
+                'avatar' => ['Format foto profil base64 tidak valid.'],
+            ]);
+        }
+
+        $binary = base64_decode($matches[2], true);
+        if ($binary === false || strlen($binary) > 2 * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                'avatar' => ['Ukuran atau data foto profil tidak valid (maksimal 2MB).'],
+            ]);
+        }
+
+        $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+        $tmpPath = tempnam(sys_get_temp_dir(), 'avatar_');
+        if ($tmpPath === false) {
+            return null;
+        }
+
+        file_put_contents($tmpPath, $binary);
+
+        try {
+            $uploaded = new UploadedFile(
+                $tmpPath,
+                'avatar.' . $ext,
+                'image/' . ($ext === 'jpg' ? 'jpeg' : $ext),
+                null,
+                true
+            );
+
+            return $this->fileStorage->storeAvatar($uploaded);
+        } finally {
+            @unlink($tmpPath);
+        }
     }
 
     private function findUserByEmailOrFail(string $email): User

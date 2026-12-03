@@ -2,6 +2,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\Admin\TransactionMonitoringController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Billing\MidtransWebhookController;
@@ -46,7 +47,7 @@ $registerApiRoutes = static function (): void {
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/logout', [AuthController::class, 'logout']);
 
-            Route::match(['put', 'post'], '/profile', [AuthController::class, 'updateProfile']);
+            Route::match(['put', 'patch', 'post'], '/profile', [AuthController::class, 'updateProfile']);
 
             Route::post('/otp/send', [AuthController::class, 'sendSecurityOtp']);
             Route::post('/otp/verify', [AuthController::class, 'verifySecurityOtp']);
@@ -73,6 +74,13 @@ $registerApiRoutes = static function (): void {
             // Dashboard
             Route::get('/dashboard', [AdminDashboardController::class, 'summary']);
             Route::get('/dashboard/summary', [AdminDashboardController::class, 'summary']);
+
+            // Transaction Monitoring
+            Route::prefix('transactions')->group(function () {
+                Route::get('/summary', [TransactionMonitoringController::class, 'summary']);
+                Route::get('/', [TransactionMonitoringController::class, 'index']);
+                Route::get('/{id}', [TransactionMonitoringController::class, 'show']);
+            });
 
             // Kost Management
             Route::patch('/verification-kost/{id}', [KostController::class, 'updateStatus']);

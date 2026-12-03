@@ -191,6 +191,28 @@ class ProfileSecurityOtpTest extends TestCase
         Storage::disk('public')->assertExists($tenant->avatar);
     }
 
+    public function test_user_can_remove_avatar_by_sending_null(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('avatars/old.webp', 'old-avatar');
+
+        $tenant = User::factory()->create([
+            'email'  => 'remove_avatar@huniyuk.com',
+            'avatar' => 'avatars/old.webp',
+        ]);
+
+        $response = $this->actingAs($tenant, 'sanctum')->putJson('/api/auth/profile', [
+            'avatar' => null,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('data.avatar', null);
+
+        $tenant->refresh();
+        $this->assertNull($tenant->avatar);
+        Storage::disk('public')->assertMissing('avatars/old.webp');
+    }
+
     public function test_owner_can_update_profile_and_nama_kos(): void
     {
         $owner = User::factory()->create([
