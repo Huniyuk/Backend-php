@@ -118,7 +118,7 @@ class AuthController extends Controller
         $user = $this->authService->updateProfile(
             $request->user(),
             $request->validated(),
-            $request->file('avatar')
+            $request->resolveAvatarFile()
         );
 
         return $this->successResponse(new UserResource($user), 'Profil berhasil diperbarui.');
