@@ -10,6 +10,7 @@
 ## Dokumentasi Pengembangan
 
 - [Integrasi FE di laptop lain via ngrok](docs/integrasi-fe-via-ngrok.md)
+- [Login dengan Google](docs/login-google.md)
 
 ## About Laravel
 

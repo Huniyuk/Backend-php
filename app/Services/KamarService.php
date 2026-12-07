@@ -53,7 +53,7 @@ class KamarService implements KamarServiceInterface
 
         $data['kost_id'] = $kost->kost_id;
         $storedMedia = !empty($uploadedFiles)
-            ? $this->fileStorage->storeManyWithMetadata($uploadedFiles, 'kamar_media')
+            ? $this->fileStorage->storeManyWithMetadata($uploadedFiles, 'kamar')
             : [];
 
         try {
@@ -88,7 +88,7 @@ class KamarService implements KamarServiceInterface
         Gate::forUser($actor)->authorize('update', $kamar);
 
         $storedMedia = !empty($uploadedFiles)
-            ? $this->fileStorage->storeManyWithMetadata($uploadedFiles, 'kamar_media')
+            ? $this->fileStorage->storeManyWithMetadata($uploadedFiles, 'kamar')
             : [];
         $deletedPaths = [];
 

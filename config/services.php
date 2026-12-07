@@ -48,6 +48,13 @@ return [
         ),
     ],
 
+    'google' => [
+        'client_id'             => env('GOOGLE_CLIENT_ID'),
+        'client_secret'         => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri'          => env('GOOGLE_REDIRECT_URI', rtrim(env('APP_URL', 'http://localhost:8000'), '/') . '/api/auth/google/callback'),
+        'frontend_redirect_uri' => env('GOOGLE_FRONTEND_REDIRECT_URI', rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/') . '/auth/google/callback'),
+    ],
+
     'whatsapp' => [
         'provider'     => env('WHATSAPP_PROVIDER', 'fonnte'),
         'api_token'    => env('WHATSAPP_API_TOKEN', ''),

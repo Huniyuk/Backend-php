@@ -28,10 +28,12 @@ use App\Services\Admin\AdminDashboardService;
 use App\Services\Admin\TransactionMonitoringService;
 use App\Services\Admin\UserManagementService;
 use App\Services\Auth\AuthService;
+use App\Services\Auth\GoogleAuthService;
 use App\Services\Contracts\Admin\AdminDashboardServiceInterface;
 use App\Services\Contracts\Admin\TransactionMonitoringServiceInterface;
 use App\Services\Contracts\Admin\UserManagementServiceInterface;
 use App\Services\Contracts\Auth\AuthServiceInterface;
+use App\Services\Contracts\Auth\GoogleAuthServiceInterface;
 use App\Services\Contracts\FasilitasServiceInterface;
 use App\Services\Contracts\FileStorageServiceInterface;
 use App\Services\Contracts\InformasiServiceInterface;
@@ -86,6 +88,7 @@ class RepositoryServiceProvider extends ServiceProvider
         // Service Bindings
         $this->app->bind(FileStorageServiceInterface::class, FileStorageService::class);
         $this->app->bind(AuthServiceInterface::class, AuthService::class);
+        $this->app->bind(GoogleAuthServiceInterface::class, GoogleAuthService::class);
         $this->app->bind(UserManagementServiceInterface::class, UserManagementService::class);
         $this->app->bind(AdminDashboardServiceInterface::class, AdminDashboardService::class);
         $this->app->bind(TransactionMonitoringServiceInterface::class, TransactionMonitoringService::class);
