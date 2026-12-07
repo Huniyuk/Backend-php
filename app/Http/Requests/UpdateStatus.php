@@ -26,6 +26,7 @@ class UpdateStatus extends FormRequest
         return [
             'status'           => ['required', 'string', Rule::in(['pending', 'disetujui', 'ditolak'])],
             'alasan_penolakan' => ['required_if:status,ditolak', 'nullable', 'string', 'max:500'],
+            'kamar_id'         => ['nullable', 'uuid', 'exists:kamar,kamar_id'],
         ];
     }
 }

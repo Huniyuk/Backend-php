@@ -113,23 +113,33 @@ class RefactorVerificationTest extends TestCase
 
         $rentRes = $this->actingAs($this->penghuni, 'sanctum')
             ->postJson("/api/tenant/rent/{$kost->kost_id}", [
-                'kamar_id'      => $kamar->kamar_id,
                 'tanggal_masuk' => '01/12/2026',
                 'durasi_bulan'  => 2,
             ]);
 
         $rentRes->assertStatus(201)
-            ->assertJsonPath('data.status', 'pending');
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.kamar_id', null);
 
         $rentId = $rentRes->json('data.id');
 
-        $approveRes = $this->actingAs($this->owner, 'sanctum')
+        // Owner wajib memilih kamar saat menyetujui reservasi.
+        $this->actingAs($this->owner, 'sanctum')
             ->patchJson("/api/owner/update_status/{$rentId}", [
                 'status' => 'disetujui',
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        $approveRes = $this->actingAs($this->owner, 'sanctum')
+            ->patchJson("/api/owner/update_status/{$rentId}", [
+                'status'   => 'disetujui',
+                'kamar_id' => $kamar->kamar_id,
             ]);
 
         $approveRes->assertStatus(200)
-            ->assertJsonPath('data.status', 'disetujui');
+            ->assertJsonPath('data.status', 'disetujui')
+            ->assertJsonPath('data.kamar_id', $kamar->kamar_id);
 
         $notifRes = $this->actingAs($this->penghuni, 'sanctum')
             ->getJson('/api/tenant/notifications');
@@ -253,5 +263,110 @@ class RefactorVerificationTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('statistik.total_akumulasi', 1500000)
             ->assertJsonPath('statistik.total_kuitansi', 1);
+    }
+
+    public function test_owner_only_room_assignment_rejects_wrong_room_and_restores_stock_on_rejection(): void
+    {
+        $kost = Kost::create([
+            'user_id'      => $this->owner->id,
+            'nama_kost'    => 'Kost Owner Only',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+            'harga'        => 1000000,
+        ]);
+
+        $kamar = Kamar::create([
+            'kost_id'              => $kost->kost_id,
+            'nama_kamar'           => 'Kamar A',
+            'nomor_kamar'          => 'A-01',
+            'harga_sewa_per_bulan' => 1000000,
+            'jumlah_unit'          => 1,
+            'sisa_unit'            => 1,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        $otherKost = Kost::create([
+            'user_id'      => $this->otherOwner->id,
+            'nama_kost'    => 'Kost Lain',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+        ]);
+
+        $otherKamar = Kamar::create([
+            'kost_id'              => $otherKost->kost_id,
+            'nama_kamar'           => 'Kamar Lain',
+            'nomor_kamar'          => 'L-01',
+            'harga_sewa_per_bulan' => 900000,
+            'jumlah_unit'          => 1,
+            'sisa_unit'            => 1,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        $rentRes = $this->actingAs($this->penghuni, 'sanctum')
+            ->postJson("/api/tenant/rent/{$kost->kost_id}", [
+                'tanggal_masuk' => '01/12/2026',
+                'durasi_bulan'  => 1,
+            ])
+            ->assertStatus(201);
+
+        $rentId = $rentRes->json('data.id');
+
+        // Kamar dari kost lain tidak boleh dipakai.
+        $this->actingAs($this->owner, 'sanctum')
+            ->patchJson("/api/owner/update_status/{$rentId}", [
+                'status'   => 'disetujui',
+                'kamar_id' => $otherKamar->kamar_id,
+            ])
+            ->assertStatus(422);
+
+        $approveRes = $this->actingAs($this->owner, 'sanctum')
+            ->patchJson("/api/owner/update_status/{$rentId}", [
+                'status'   => 'disetujui',
+                'kamar_id' => $kamar->kamar_id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.kamar_id', $kamar->kamar_id);
+
+        $tagihanId = $approveRes->json('data.tagihan_id');
+        $this->assertNotEmpty($tagihanId);
+
+        $this->assertDatabaseHas('kamar', [
+            'kamar_id'  => $kamar->kamar_id,
+            'sisa_unit' => 0,
+        ]);
+
+        // Menyetujui ulang dengan kamar yang sama harus idempoten: tidak error
+        // dan stok tidak berkurang dua kali.
+        $this->actingAs($this->owner, 'sanctum')
+            ->patchJson("/api/owner/update_status/{$rentId}", [
+                'status'   => 'disetujui',
+                'kamar_id' => $kamar->kamar_id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.kamar_id', $kamar->kamar_id);
+
+        $this->assertDatabaseHas('kamar', [
+            'kamar_id'  => $kamar->kamar_id,
+            'sisa_unit' => 0,
+        ]);
+
+        // Ditolak setelah disetujui -> stok kembali dan tagihan dibatalkan.
+        $this->actingAs($this->owner, 'sanctum')
+            ->patchJson("/api/owner/update_status/{$rentId}", [
+                'status'           => 'ditolak',
+                'alasan_penolakan' => 'Kamar dialihkan ke penyewa lain.',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'ditolak');
+
+        $this->assertDatabaseHas('kamar', [
+            'kamar_id'  => $kamar->kamar_id,
+            'sisa_unit' => 1,
+        ]);
+
+        $this->assertDatabaseHas('tagihan_sewa', [
+            'id'     => $tagihanId,
+            'status' => StatusTagihan::BATAL->value,
+        ]);
     }
 }

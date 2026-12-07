@@ -293,12 +293,18 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         return $query->latest()->firstOrFail();
     }
 
+    public function lockRentById(int $id): KostUser
+    {
+        return KostUser::query()
+            ->with(self::RENT_RELATIONS)
+            ->whereKey($id)
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
     public function updateRentRecord(KostUser $kostUser, array $data): KostUser
     {
-        $kostUser->update(array_filter(
-            $data,
-            fn (mixed $val): bool => !is_null($val)
-        ));
+        $kostUser->update($data);
 
         return $kostUser->fresh(self::RENT_RELATIONS);
     }
