@@ -322,7 +322,7 @@ class KamarManagementTest extends TestCase
         $this->assertEquals(0, $this->kost->sisa_kamar);
     }
 
-    public function test_tenant_rent_with_kamar_id_owner_approval_notification_checkout_and_paid_status(): void
+    public function test_owner_assigns_kamar_on_approval_and_tenant_checkout_paid_status(): void
     {
         $kamar = Kamar::create([
             'kost_id'              => $this->kost->kost_id,
@@ -336,10 +336,10 @@ class KamarManagementTest extends TestCase
             'status_kamar'         => 'tersedia',
         ]);
 
-        // 1. Tenant ajukan reservasi kamar -> muncul notif booking baru & daftar reservasi di owner
+        // 1. Tenant ajukan reservasi tanpa memilih kamar -> harga masih estimasi,
+        //    owner yang akan menentukan kamar saat menyetujui.
         $rentRes = $this->actingAs($this->penghuni, 'sanctum')
             ->postJson("/api/tenant/rent/{$this->kost->kost_id}", [
-                'kamar_id'        => $kamar->kamar_id,
                 'tanggal_masuk'   => '01/12/2026',
                 'durasi_bulan'    => 2,
                 'jumlah_penghuni' => 2,
@@ -348,9 +348,9 @@ class KamarManagementTest extends TestCase
 
         $rentRes->assertStatus(201)
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.kamar_id', $kamar->kamar_id)
+            ->assertJsonPath('data.kamar_id', null)
             ->assertJsonPath('data.jumlah_penghuni', 2)
-            ->assertJsonPath('data.total_harga', 2400000)
+            ->assertJsonPath('data.total_harga', 2000000)
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.status_pembayaran', 'belum_ditagih')
             ->assertJsonPath('data.sudah_lunas', false);
@@ -376,14 +376,18 @@ class KamarManagementTest extends TestCase
             ->patchJson("/api/owner/update_status/{$kostUserId}", ['status' => 'disetujui'])
             ->assertStatus(403);
 
-        // 2. Owner menyetujui reservasi -> tagihan dibuat, stok berkurang, notif "Segera Lakukan Pembayaran" dikirim ke tenant
+        // 2. Owner menyetujui + memilih kamar -> tagihan dibuat dengan harga kamar,
+        //    stok berkurang, notif "Segera Lakukan Pembayaran" dikirim ke tenant.
         $approveRes = $this->actingAs($this->owner, 'sanctum')
             ->patchJson("/api/owner/update_status/{$kostUserId}", [
-                'status' => 'disetujui',
+                'status'   => 'disetujui',
+                'kamar_id' => $kamar->kamar_id,
             ]);
 
         $approveRes->assertStatus(200)
             ->assertJsonPath('data.status', 'disetujui')
+            ->assertJsonPath('data.kamar_id', $kamar->kamar_id)
+            ->assertJsonPath('data.total_harga', 2400000)
             ->assertJsonPath('data.status_pembayaran', 'menunggu_pembayaran')
             ->assertJsonPath('data.sudah_lunas', false);
 

@@ -43,11 +43,10 @@ class ReservasiService implements ReservasiServiceInterface
 
         $durasiBulan = max(1, (int) $data['durasi_bulan']);
         $jumlahPenghuni = max(1, (int) ($data['jumlah_penghuni'] ?? 1));
-        $kamar = $this->resolveAndValidateKamar($kost, $data['kamar_id'] ?? null);
 
-        $simulasi = $kamar
-            ? $kamar->hitungSimulasiHarga($durasiBulan, $jumlahPenghuni)
-            : $kost->hitungSimulasiHarga($durasiBulan, $jumlahPenghuni);
+        // Kamar dipilih oleh owner saat menyetujui reservasi. Harga di sini masih estimasi
+        // berdasarkan harga dasar kost dan akan dihitung ulang saat kamar dipasang.
+        $simulasi = $kost->hitungSimulasiHarga($durasiBulan, $jumlahPenghuni);
 
         $tanggalMasuk = Carbon::createFromFormat('d/m/Y', (string) $data['tanggal_masuk']);
         $tanggalKeluar = $tanggalMasuk->copy()->addMonthsNoOverflow($durasiBulan);
@@ -55,10 +54,10 @@ class ReservasiService implements ReservasiServiceInterface
         $kostUser = DB::transaction(fn () => $this->kostRepository->createRent([
             'user_id'         => $tenant->id,
             'kost_id'         => $kost->kost_id,
-            'kamar_id'        => $kamar?->kamar_id,
+            'kamar_id'        => null,
             'tanggal_masuk'   => $tanggalMasuk->format('Y-m-d'),
             'durasi_bulan'    => $durasiBulan,
-            'jumlah_penghuni' => $simulasi['jumlah_orang'],
+            'jumlah_penghuni' => $jumlahPenghuni,
             'nama_penghuni'   => $data['nama_penghuni'] ?? null,
             'tanggal_keluar'  => $tanggalKeluar->format('Y-m-d'),
             'total_harga'     => $simulasi['total_tagihan'],
@@ -100,23 +99,74 @@ class ReservasiService implements ReservasiServiceInterface
         }
 
         $statusBaru = strtolower(trim((string) $data['status']));
-        $statusLama = strtolower((string) $kostUser->status);
 
-        $updated = DB::transaction(function () use ($kostUser, $data, $statusBaru, $statusLama) {
+        $updated = DB::transaction(function () use ($kostUser, $data, $statusBaru) {
+            /** @var KostUser $locked */
+            $locked = $this->kostRepository->lockRentById((int) $kostUser->id);
+
+            $statusLama = strtolower((string) $locked->status);
+            $kamarLamaId = $locked->kamar_id;
+
             $payload = [
                 'status'           => $statusBaru,
-                'alasan_penolakan' => $data['alasan_penolakan'] ?? null,
+                'alasan_penolakan' => $statusBaru === 'ditolak'
+                    ? ($data['alasan_penolakan'] ?? null)
+                    : null,
             ];
 
-            if ($statusBaru === 'disetujui' && empty($kostUser->tagihan_id)) {
-                $payload['tagihan_id'] = $this->buatTagihanUntukReservasi($kostUser)->id;
+            if ($statusBaru === 'disetujui') {
+                $kamarDiminta = $data['kamar_id'] ?? null;
 
-                if ($statusLama !== 'disetujui' && $kostUser->kamar_id) {
-                    $this->kurangiStokKamar($kostUser->kamar_id, $kostUser->kost_id);
+                if ($statusLama === 'disetujui' && $kamarLamaId && $kamarDiminta && $kamarDiminta !== $kamarLamaId) {
+                    throw new UnprocessableEntityHttpException(
+                        'Kamar reservasi yang sudah disetujui tidak dapat diubah. Batalkan reservasi terlebih dahulu.'
+                    );
+                }
+
+                // Jika reservasi sudah disetujui dan kamarnya sama, stok sudah pernah
+                // dikurangi, jadi kamar itu tidak perlu lolos cek ketersediaan lagi.
+                $kamar = $this->resolveKamarUntukApproval(
+                    $locked,
+                    $kamarDiminta,
+                    $statusLama === 'disetujui' ? $kamarLamaId : null
+                );
+
+                if ($kamar) {
+                    $payload['kamar_id'] = $kamar->kamar_id;
+                    $payload['total_harga'] = $this->hitungTotalDenganKamar($locked, $kamar);
+
+                    $locked->kamar_id = $kamar->kamar_id;
+                    $locked->total_harga = $payload['total_harga'];
+                    $locked->setRelation('kamar', $kamar);
+                }
+
+                $tagihanLama = $locked->tagihan;
+                $butuhTagihanBaru = empty($locked->tagihan_id)
+                    || ($tagihanLama && $tagihanLama->status === StatusTagihan::BATAL->value);
+
+                if ($butuhTagihanBaru) {
+                    $payload['tagihan_id'] = $this->buatTagihanUntukReservasi($locked)->id;
+                }
+
+                $stokBelumDikurangi = $statusLama !== 'disetujui' || empty($kamarLamaId);
+                if ($kamar && $stokBelumDikurangi) {
+                    $this->kurangiStokKamar($kamar->kamar_id, $locked->kost_id);
+                }
+            } elseif ($statusLama === 'disetujui') {
+                // Reservasi yang tadinya disetujui lalu ditolak/dikembalikan ke pending:
+                // lepas kembali stok kamar dan batalkan tagihan yang belum lunas.
+                if ($kamarLamaId) {
+                    $this->kembalikanStokKamar($kamarLamaId, $locked->kost_id);
+                }
+
+                if ($locked->tagihan && $locked->tagihan->status !== StatusTagihan::LUNAS->value) {
+                    $this->tagihanRepository->update($locked->tagihan, [
+                        'status' => StatusTagihan::BATAL->value,
+                    ]);
                 }
             }
 
-            return $this->kostRepository->updateRentRecord($kostUser, $payload);
+            return $this->kostRepository->updateRentRecord($locked, $payload);
         });
 
         $this->kirimNotifStatusReservasiKeTenant($actor, $updated, $statusBaru);
@@ -139,22 +189,52 @@ class ReservasiService implements ReservasiServiceInterface
         return $this->kostRepository->findRentByIdForTenant($id, $tenant->id);
     }
 
-    protected function resolveAndValidateKamar(Kost $kost, ?string $kamarId): ?Kamar
-    {
+    protected function resolveKamarUntukApproval(
+        KostUser $kostUser,
+        ?string $kamarId,
+        ?string $kamarSudahTerpasangId = null
+    ): ?Kamar {
+        $kamarId = $kamarId ?: $kostUser->kamar_id;
+
         if (empty($kamarId)) {
+            $punyaKamar = Kamar::query()->where('kost_id', $kostUser->kost_id)->exists();
+
+            if ($punyaKamar) {
+                throw new UnprocessableEntityHttpException(
+                    'Pilih kamar terlebih dahulu sebelum menyetujui reservasi.'
+                );
+            }
+
             return null;
         }
 
         /** @var Kamar|null $kamar */
-        $kamar = $kost->kamars()->where('kamar_id', $kamarId)->first();
+        $kamar = Kamar::query()
+            ->where('kamar_id', $kamarId)
+            ->where('kost_id', $kostUser->kost_id)
+            ->lockForUpdate()
+            ->first();
+
         if (!$kamar) {
             throw new UnprocessableEntityHttpException('Kamar tidak ditemukan pada kost ini.');
         }
-        if ($kamar->status_kamar !== 'tersedia' || $kamar->sisa_unit <= 0) {
+
+        $sudahTerpasang = $kamarSudahTerpasangId && $kamar->kamar_id === $kamarSudahTerpasangId;
+
+        if (!$sudahTerpasang
+            && (strtolower(trim((string) $kamar->status_kamar)) !== 'tersedia' || (int) $kamar->sisa_unit <= 0)) {
             throw new UnprocessableEntityHttpException('Kamar yang dipilih sedang tidak tersedia.');
         }
 
         return $kamar;
+    }
+
+    protected function hitungTotalDenganKamar(KostUser $kostUser, Kamar $kamar): int
+    {
+        $durasi = max(1, (int) ($kostUser->durasi_bulan ?? 1));
+        $penghuni = max(1, (int) ($kostUser->jumlah_penghuni ?? 1));
+
+        return (int) ($kamar->hitungSimulasiHarga($durasi, $penghuni)['total_tagihan'] ?? 0);
     }
 
     protected function buatTagihanUntukReservasi(KostUser $kostUser): TagihanSewa
@@ -193,14 +273,38 @@ class ReservasiService implements ReservasiServiceInterface
     {
         /** @var Kamar|null $kamar */
         $kamar = Kamar::query()->where('kamar_id', $kamarId)->lockForUpdate()->first();
-        if (!$kamar || $kamar->sisa_unit <= 0) {
+        if (!$kamar || (int) $kamar->sisa_unit <= 0) {
+            throw new UnprocessableEntityHttpException(
+                'Kamar yang dipilih sudah penuh. Silakan pilih kamar lain.'
+            );
+        }
+
+        $sisaBaru = (int) $kamar->sisa_unit - 1;
+        $kamar->update([
+            'sisa_unit'    => $sisaBaru,
+            'status_kamar' => $sisaBaru === 0 ? 'terisi' : 'tersedia',
+        ]);
+
+        $this->kostRepository->syncSummaryFromKamars($kostId);
+    }
+
+    protected function kembalikanStokKamar(string $kamarId, string $kostId): void
+    {
+        /** @var Kamar|null $kamar */
+        $kamar = Kamar::query()->where('kamar_id', $kamarId)->lockForUpdate()->first();
+        if (!$kamar) {
             return;
         }
 
-        $sisaBaru = $kamar->sisa_unit - 1;
+        $sisaBaru = (int) $kamar->sisa_unit + 1;
+        $jumlahUnit = (int) ($kamar->jumlah_unit ?? 0);
+        if ($jumlahUnit > 0) {
+            $sisaBaru = min($jumlahUnit, $sisaBaru);
+        }
+
         $kamar->update([
             'sisa_unit'    => $sisaBaru,
-            'status_kamar' => $sisaBaru === 0 ? 'terisi' : $kamar->status_kamar,
+            'status_kamar' => $sisaBaru > 0 ? 'tersedia' : $kamar->status_kamar,
         ]);
 
         $this->kostRepository->syncSummaryFromKamars($kostId);

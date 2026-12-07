@@ -42,6 +42,8 @@ interface KostRepositoryInterface extends BaseRepositoryInterface
 
     public function findRentByIdOrKost(string $idOrKostId): KostUser;
 
+    public function lockRentById(int $id): KostUser;
+
     public function updateRentRecord(KostUser $kostUser, array $data): KostUser;
 
     public function getReservasiByOwner(string $ownerId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
