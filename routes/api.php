@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardControll
 use App\Http\Controllers\Api\Admin\TransactionMonitoringController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Billing\MidtransWebhookController;
 use App\Http\Controllers\Api\Billing\TagihanController;
 use App\Http\Controllers\Api\Kos\FasilitasController;
@@ -34,6 +35,13 @@ $registerApiRoutes = static function (): void {
             ->middleware('throttle:30,1');
 
         Route::post('/login', [AuthController::class, 'login'])
+            ->middleware('throttle:30,1');
+
+        Route::get('/google/redirect', [GoogleAuthController::class, 'redirect'])
+            ->middleware('throttle:30,1');
+        Route::get('/google/callback', [GoogleAuthController::class, 'callback'])
+            ->middleware('throttle:30,1');
+        Route::post('/google/exchange', [GoogleAuthController::class, 'exchange'])
             ->middleware('throttle:30,1');
 
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])

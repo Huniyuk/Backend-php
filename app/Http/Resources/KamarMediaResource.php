@@ -18,6 +18,7 @@ class KamarMediaResource extends JsonResource
         return [
             'id'         => $this->id,
             'file_name'  => $this->file_name,
+            'file_path'  => $this->file_path,
             'file_url'   => $this->file_path ? Storage::disk('public')->url($this->file_path) : null,
             'file_type'  => $this->file_type,
             'tipe_media' => $this->tipe_media,

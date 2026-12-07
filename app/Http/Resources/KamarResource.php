@@ -47,6 +47,11 @@ class KamarResource extends JsonResource
 
                 return $utama?->file_path ? Storage::disk('public')->url($utama->file_path) : null;
             }),
+            'foto_utama_path'           => $this->whenLoaded('media', function () {
+                $utama = $this->media->firstWhere('is_utama', true) ?? $this->media->first();
+
+                return $utama?->file_path;
+            }),
             'media'                     => KamarMediaResource::collection($this->whenLoaded('media')),
             'fasilitas'                 => $this->whenLoaded('fasilitas', fn () => $this->fasilitas->map(fn ($f) => [
                 'id'             => $f->fasilitas_id,
