@@ -831,4 +831,70 @@ class NotifikasiTest extends TestCase
         $patchResponse->assertStatus(200)
             ->assertJsonPath('success', true);
     }
+
+    public function test_kategori_laporan_dan_akumulasi_subkategori_sinkron_untuk_owner_dan_admin(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::ADMIN);
+
+        Notifikasi::create([
+            'user_id'         => $this->owner->id,
+            'kategori'        => KategoriNotifikasi::PENGHUNI->value,
+            'tipe_badge'      => TipeBadgeNotifikasi::LAPORAN_BARU->value,
+            'label_badge'     => 'LAPORAN BARU',
+            'judul'           => 'Laporan Kerusakan Baru',
+            'pesan'           => 'Pipa bocor.',
+            'referensi_tipe'  => 'laporan_kerusakan',
+        ]);
+
+        Notifikasi::create([
+            'user_id'     => $this->owner->id,
+            'kategori'    => KategoriNotifikasi::PROPERTI->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::LISTING_STATUS->value,
+            'label_badge' => 'TERVERIFIKASI',
+            'judul'       => 'Kos Disetujui',
+            'pesan'       => 'Listing kos aktif.',
+        ]);
+
+        Notifikasi::create([
+            'user_id'     => $this->owner->id,
+            'kategori'    => KategoriNotifikasi::KEUANGAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::DANA_MASUK->value,
+            'label_badge' => 'DANA MASUK',
+            'judul'       => 'Pembayaran Diterima',
+            'pesan'       => 'Dana masuk.',
+        ]);
+
+        Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::BOOKING->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::BOOKING_DITOLAK->value,
+            'label_badge' => 'DITOLAK',
+            'judul'       => 'Reservasi Kos Ditolak',
+            'pesan'       => 'Pengajuan ditolak.',
+        ]);
+
+        $ownerRes = $this->actingAs($this->owner)
+            ->getJson('/api/owner/notifications?kategori=laporan_keluhan');
+
+        $ownerRes->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.badge.label', 'LAPORAN BARU')
+            ->assertJsonPath('counts_by_category.semua', 3)
+            ->assertJsonPath('counts_by_category.laporan_keluhan', 1)
+            ->assertJsonPath('counts_by_category.info_kamar', 1)
+            ->assertJsonPath('counts_by_category.tagihan_pembayaran', 1)
+            ->assertJsonPath('counts_by_category.promo_komunitas', 0);
+
+        $adminRes = $this->actingAs($admin)
+            ->getJson('/api/admin/notifications?kategori=tagihan_pembayaran');
+
+        $adminRes->assertStatus(200)
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('counts_by_category.semua', 4)
+            ->assertJsonPath('counts_by_category.tagihan_pembayaran', 2)
+            ->assertJsonPath('counts_by_category.info_kamar', 1)
+            ->assertJsonPath('counts_by_category.laporan_keluhan', 1)
+            ->assertJsonPath('counts_by_category.promo_komunitas', 0);
+    }
 }

@@ -50,6 +50,17 @@ class KamarService implements KamarServiceInterface
         return $this->kamarRepository->getByOwner($owner->id, $filters, $perPage);
     }
 
+    public function ringkasanByOwner(User $owner, array $filters = []): array
+    {
+        if (!empty($filters['kost_id'])) {
+            /** @var Kost $kost */
+            $kost = $this->kostRepository->findOrFail((string) $filters['kost_id']);
+            Gate::forUser($owner)->authorize('viewOwned', $kost);
+        }
+
+        return $this->kamarRepository->getOwnerSummary($owner->id, $filters);
+    }
+
     public function lihatDetail(string $id, ?User $ownerActor = null): Kamar
     {
         /** @var Kamar $kamar */

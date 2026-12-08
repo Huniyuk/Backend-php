@@ -119,4 +119,46 @@ class AdminDashboardTest extends TestCase
             ->getJson('/api/admin/dashboard/summary')
             ->assertStatus(403);
     }
+
+    public function test_admin_dashboard_counts_disetujui_as_terverifikasi_and_pending_amounts(): void
+    {
+        $kostApproved = Kost::create([
+            'user_id'           => $this->owner->id,
+            'nama_kost'         => 'Kos Disetujui',
+            'jumlah_kamar'      => 5,
+            'status_kamar'      => 'tersedia',
+            'status_verifikasi' => 'disetujui',
+        ]);
+
+        Kost::create([
+            'user_id'           => $this->owner->id,
+            'nama_kost'         => 'Kos Revisi',
+            'jumlah_kamar'      => 3,
+            'status_kamar'      => 'tersedia',
+            'status_verifikasi' => 'perlu_revisi',
+        ]);
+
+        TagihanSewa::create([
+            'user_id'              => $this->penghuni->id,
+            'kost_id'              => $kostApproved->kost_id,
+            'kamar_nomor'          => '101',
+            'periode_sewa_mulai'   => '2026-12-01',
+            'periode_sewa_selesai' => '2026-12-31',
+            'jatuh_tempo'          => now()->addDays(3),
+            'biaya_sewa'           => 3400000,
+            'total_tagihan'        => 3400000,
+            'status'               => StatusTagihan::MENUNGGU_PEMBAYARAN->value,
+        ]);
+
+        $response = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/dashboard/summary');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('data.ringkasan_properti.total_kost', 2)
+            ->assertJsonPath('data.ringkasan_properti.terverifikasi', 1)
+            ->assertJsonPath('data.ringkasan_properti.perlu_revisi', 1)
+            ->assertJsonPath('data.ringkasan_transaksi.total_transaksi', 1)
+            ->assertJsonPath('data.ringkasan_transaksi.menunggu_pembayaran', 1)
+            ->assertJsonPath('data.ringkasan_transaksi.total_nominal_menunggu', 3400000);
+    }
 }

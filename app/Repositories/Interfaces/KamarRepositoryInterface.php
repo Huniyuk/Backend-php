@@ -13,6 +13,11 @@ interface KamarRepositoryInterface extends BaseRepositoryInterface
 
     public function getByOwner(string $ownerId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function getOwnerSummary(string $ownerId, array $filters = []): array;
+
     public function createKamar(array $data): Kamar;
 
     public function updateKamar(string $id, array $data): Kamar;

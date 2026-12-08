@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Support\PublicStorageUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 class PenghuniResource extends JsonResource
 {
@@ -20,7 +20,7 @@ class PenghuniResource extends JsonResource
             'nama'       => $this->name,
             'email'      => $this->email,
             'telepon'    => $this->phone_number,
-            'avatar'     => $this->avatar ? Storage::disk('public')->url($this->avatar) : null,
+            'avatar'     => PublicStorageUrl::resolve($this->avatar),
             'sewa'       => $this->whenLoaded('kostUsers', fn () => KostUserResource::collection($this->kostUsers)),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

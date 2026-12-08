@@ -600,6 +600,9 @@ class KamarManagementTest extends TestCase
             ->assertJsonCount(0, 'data.kamars.0.penghuni_list');
 
         // 2. Penghuni disetujui, punya avatar lokal, tagihan lunas & 1 tiket kerusakan aktif -> muncul lengkap
+        Storage::fake('public');
+        Storage::disk('public')->put('avatars/tenant.webp', 'fake-webp-content');
+
         $this->penghuni->update([
             'name'   => 'Andi Penghuni',
             'avatar' => 'avatars/tenant.webp',

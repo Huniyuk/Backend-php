@@ -3,10 +3,10 @@
 namespace App\Http\Resources;
 
 use App\Enums\StatusTagihan;
+use App\Support\PublicStorageUrl;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 class PenghuniKamarResource extends JsonResource
 {
@@ -67,15 +67,7 @@ class PenghuniKamarResource extends JsonResource
 
     protected function resolveAvatarUrl(?string $avatar): ?string
     {
-        if (empty($avatar)) {
-            return null;
-        }
-
-        if (str_starts_with($avatar, 'http://') || str_starts_with($avatar, 'https://')) {
-            return $avatar;
-        }
-
-        return Storage::disk('public')->url($avatar);
+        return PublicStorageUrl::resolve($avatar);
     }
 
     protected function buildInitials(?string $name): ?string

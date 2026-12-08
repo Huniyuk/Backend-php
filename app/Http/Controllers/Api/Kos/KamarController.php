@@ -82,11 +82,13 @@ class KamarController extends Controller
         ]);
         $perPage = (int) ($request->validated('per_page') ?? 15);
         $kamars = $this->kamarService->lihatByOwner($request->user(), $filters, $perPage);
+        $summary = $this->kamarService->ringkasanByOwner($request->user(), $filters);
 
         return $this->paginatedResponse(
             $kamars,
             KamarResource::collection($kamars),
-            'Daftar kamar milik owner berhasil dimuat.'
+            'Daftar kamar milik owner berhasil dimuat.',
+            ['summary' => $summary]
         );
     }
 

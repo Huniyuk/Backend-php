@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PublicStorageUrl;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -42,7 +43,15 @@ class KostRequest extends FormRequest
             'deskripsi' => 'nullable|string',
             'status_verifikasi' => 'nullable|string',
             'catatan_admin' => 'nullable|string',
-            'foto_kost' => 'nullable|string',
+            'foto_kost' => [
+                'nullable',
+                'string',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && PublicStorageUrl::isUnsplashPageUrl($value)) {
+                        $fail('URL foto kos harus berupa link gambar langsung, bukan halaman web Unsplash.');
+                    }
+                },
+            ],
             'media' => 'nullable|array',
             'media.*' => ['file', 'mimes:jpeg,png,jpg,webp,mp4,mov,avi,webm', 'max:51200'],
             'hapus_media_ids' => 'nullable|array',

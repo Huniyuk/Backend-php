@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Support\PublicStorageUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 class KostMediaResource extends JsonResource
 {
@@ -13,7 +13,7 @@ class KostMediaResource extends JsonResource
         return [
             'id'         => $this->id,
             'file_name'  => $this->file_name,
-            'file_url'   => $this->file_path ? Storage::disk('public')->url($this->file_path) : null,
+            'file_url'   => PublicStorageUrl::resolve($this->file_path),
             'file_type'  => $this->file_type,
             'tipe_media' => $this->tipe_media,
             'file_size'  => (int) ($this->file_size ?? 0),

@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Support\PublicStorageUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 class DetailKamarResource extends JsonResource
 {
@@ -40,7 +40,7 @@ class DetailKamarResource extends JsonResource
             'foto_utama'      => $this->whenLoaded('media', function () {
                 $utama = $this->media->firstWhere('is_utama', true) ?? $this->media->first();
 
-                return $utama?->file_path ? Storage::disk('public')->url($utama->file_path) : null;
+                return PublicStorageUrl::resolve($utama?->file_path);
             }),
             'foto_utama_path' => $this->whenLoaded('media', function () {
                 $utama = $this->media->firstWhere('is_utama', true) ?? $this->media->first();
