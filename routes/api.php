@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Billing\MidtransWebhookController;
 use App\Http\Controllers\Api\Billing\TagihanController;
+use App\Http\Controllers\Api\Contact\ContactController;
 use App\Http\Controllers\Api\Kos\FasilitasController;
 use App\Http\Controllers\Api\Kos\InformasiController;
 use App\Http\Controllers\Api\Kos\KamarController;
@@ -389,6 +390,10 @@ $registerApiRoutes = static function (): void {
     Route::get('/rooms', [KamarController::class, 'index']);
     Route::get('/kosts/{kostId}/rooms', [KamarController::class, 'indexByKost']);
     Route::get('/rooms/{id}', [KamarController::class, 'show']);
+
+    // Public Contact Form
+    Route::post('/contact', [ContactController::class, 'store'])
+        ->middleware('throttle:5,1');
 
 };
 

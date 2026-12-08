@@ -34,14 +34,24 @@ class GoogleAuthService implements GoogleAuthServiceInterface
             && filled(config('services.google.redirect_uri'));
     }
 
-    public function redirectUrl(): string
+    public function redirectUrl(?string $mobileRedirectUri = null): string
     {
         $this->ensureConfigured();
 
-        $state = Str::random(64);
+        $validatedMobileUri = null;
+        if (is_string($mobileRedirectUri)) {
+            $trimmed = trim($mobileRedirectUri);
+            if ($trimmed === 'huniyuk://auth/google/callback' || str_starts_with($trimmed, 'huniyuk://auth/google/callback?')) {
+                $validatedMobileUri = 'huniyuk://auth/google/callback';
+            }
+        }
+
+        $state = $validatedMobileUri !== null
+            ? 'mob_' . Str::random(60)
+            : Str::random(64);
         Cache::put(
             self::STATE_PREFIX . hash('sha256', $state),
-            true,
+            ['valid' => true, 'redirect_uri' => $validatedMobileUri],
             now()->addMinutes(10)
         );
 
@@ -55,12 +65,30 @@ class GoogleAuthService implements GoogleAuthServiceInterface
         ]);
     }
 
+    public function resolveFrontendCallbackUrl(?string $state = null): string
+    {
+        if (is_string($state) && $state !== '') {
+            if (str_starts_with($state, 'mob_')) {
+                return 'huniyuk://auth/google/callback';
+            }
+
+            $stateData = Cache::get(self::STATE_PREFIX . hash('sha256', $state));
+            if (is_array($stateData) && !empty($stateData['redirect_uri']) && is_string($stateData['redirect_uri'])) {
+                return $stateData['redirect_uri'];
+            }
+        }
+
+        return $this->frontendCallbackUrl();
+    }
+
     public function handleCallback(string $code, string $state): string
     {
         $this->ensureConfigured();
 
         $stateKey = self::STATE_PREFIX . hash('sha256', $state);
-        if (!Cache::pull($stateKey)) {
+        $stateData = Cache::pull($stateKey);
+        $isValid = $stateData === true || (is_array($stateData) && ($stateData['valid'] ?? false) === true);
+        if (!$isValid) {
             throw ValidationException::withMessages([
                 'state' => ['Sesi login Google tidak valid atau sudah kedaluwarsa.'],
             ]);

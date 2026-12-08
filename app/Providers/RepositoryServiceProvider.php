@@ -29,11 +29,13 @@ use App\Services\Admin\TransactionMonitoringService;
 use App\Services\Admin\UserManagementService;
 use App\Services\Auth\AuthService;
 use App\Services\Auth\GoogleAuthService;
+use App\Services\ContactService;
 use App\Services\Contracts\Admin\AdminDashboardServiceInterface;
 use App\Services\Contracts\Admin\TransactionMonitoringServiceInterface;
 use App\Services\Contracts\Admin\UserManagementServiceInterface;
 use App\Services\Contracts\Auth\AuthServiceInterface;
 use App\Services\Contracts\Auth\GoogleAuthServiceInterface;
+use App\Services\Contracts\ContactServiceInterface;
 use App\Services\Contracts\FasilitasServiceInterface;
 use App\Services\Contracts\FileStorageServiceInterface;
 use App\Services\Contracts\InformasiServiceInterface;
@@ -107,5 +109,6 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(OwnerDashboardServiceInterface::class, OwnerDashboardService::class);
         $this->app->bind(NotifikasiServiceInterface::class, NotifikasiService::class);
         $this->app->bind(WhatsAppNotificationServiceInterface::class, WhatsAppNotificationService::class);
+        $this->app->bind(ContactServiceInterface::class, ContactService::class);
     }
 }
