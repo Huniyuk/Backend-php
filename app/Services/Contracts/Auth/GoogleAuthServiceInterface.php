@@ -6,7 +6,9 @@ interface GoogleAuthServiceInterface
 {
     public function isConfigured(): bool;
 
-    public function redirectUrl(): string;
+    public function redirectUrl(?string $mobileRedirectUri = null): string;
+
+    public function resolveFrontendCallbackUrl(?string $state = null): string;
 
     /**
      * Proses callback Google dan kembalikan kode login sekali pakai untuk frontend.
