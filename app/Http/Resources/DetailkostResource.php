@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\PublicStorageUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,18 +24,23 @@ class DetailkostResource extends JsonResource
         $jumlahOrang   = max(1, min((int) $request->query('jumlah_orang', 1), $kapasitasMaks));
 
         $hargaBulanan = $this->resource->hitungHargaSewaPerBulan();
+        $ringkasanKamar = $this->resource->hitungRingkasanKamar();
 
         return [
             'id'                => $this->kost_id,
             'nama_kost'         => $this->nama_kost,
-            'jumlah_kamar'      => $this->jumlah_kamar,
-            'sisa_kamar'        => $this->sisa_kamar,
-            'status_kamar'      => $this->status_kamar,
+            'jumlah_kamar'      => $ringkasanKamar['jumlah_kamar'],
+            'sisa_kamar'        => $ringkasanKamar['sisa_kamar'],
+            'kamar_kosong'      => $ringkasanKamar['kamar_kosong'],
+            'kamar_terisi'      => $ringkasanKamar['kamar_terisi'],
+            'kamars_count'      => $ringkasanKamar['kamars_count'],
+            'has_kamars'        => $ringkasanKamar['has_kamars'],
+            'status_kamar'      => $ringkasanKamar['status_kamar'],
             'alamat'            => $this->alamat,
             'deskripsi'         => $this->deskripsi,
             'status_verifikasi' => $this->status_verifikasi,
             'catatan_admin'     => $this->catatan_admin,
-            'foto_kost'         => $this->foto_kost,
+            'foto_kost'         => PublicStorageUrl::resolve($this->foto_kost),
             'media'             => KostMediaResource::collection($this->whenLoaded('media')),
 
             'kategori' => [

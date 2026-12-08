@@ -26,12 +26,14 @@ class AdminDashboardService implements AdminDashboardServiceInterface
         $totalNominalLunas = (int) (clone $lunasQuery)->sum('total_tagihan');
         $rataRataTransaksi = $totalLunas > 0 ? (int) round($totalNominalLunas / $totalLunas) : 0;
 
-        $menungguPembayaran = TagihanSewa::query()
+        $menungguQuery = TagihanSewa::query()
             ->whereIn('status', [
                 StatusTagihan::MENUNGGU_PEMBAYARAN->value,
                 StatusTagihan::SEDANG_DIPROSES->value,
-            ])
-            ->count();
+            ]);
+        $menungguPembayaran = (clone $menungguQuery)->count();
+        $totalNominalMenunggu = (int) (clone $menungguQuery)->sum('total_tagihan');
+        $totalTransaksi = TagihanSewa::query()->count();
 
         $transaksiTerbaru = (clone $lunasQuery)
             ->with(['kost', 'user', 'transaksiTerbaru'])
@@ -41,8 +43,10 @@ class AdminDashboardService implements AdminDashboardServiceInterface
             ->get();
 
         $totalKost = Kost::query()->count();
-        $kostPending = Kost::query()->where('status_verifikasi', 'pending')->count();
-        $kostTerverifikasi = Kost::query()->where('status_verifikasi', 'terverifikasi')->count();
+        $kostPending = Kost::query()->whereIn('status_verifikasi', ['pending', 'menunggu', 'menunggu_verifikasi'])->count();
+        $kostTerverifikasi = Kost::query()->whereIn('status_verifikasi', ['terverifikasi', 'disetujui', 'approved', 'verified'])->count();
+        $kostRevisi = Kost::query()->whereIn('status_verifikasi', ['revisi', 'perlu_revisi'])->count();
+        $kostDitolakMurni = Kost::query()->where('status_verifikasi', 'ditolak')->count();
         $kostDitolak = Kost::query()->whereIn('status_verifikasi', ['ditolak', 'revisi', 'perlu_revisi'])->count();
 
         $totalKamar = (int) Kamar::query()->sum('jumlah_unit');
@@ -54,15 +58,19 @@ class AdminDashboardService implements AdminDashboardServiceInterface
 
         return [
             'ringkasan_transaksi' => [
+                'total_transaksi'        => $totalTransaksi,
                 'total_transaksi_lunas'  => $totalLunas,
                 'total_nominal_lunas'    => $totalNominalLunas,
                 'rata_rata_transaksi'    => $rataRataTransaksi,
                 'menunggu_pembayaran'    => $menungguPembayaran,
+                'total_nominal_menunggu' => $totalNominalMenunggu,
             ],
             'ringkasan_properti' => [
                 'total_kost'        => $totalKost,
                 'menunggu_kurasi'   => $kostPending,
                 'terverifikasi'     => $kostTerverifikasi,
+                'perlu_revisi'      => $kostRevisi,
+                'ditolak_murni'     => $kostDitolakMurni,
                 'ditolak'           => $kostDitolak,
                 'total_kamar'       => $totalKamar,
                 'kamar_tersedia'    => $kamarTersedia,

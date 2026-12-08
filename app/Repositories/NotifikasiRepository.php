@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Enums\KategoriNotifikasi;
 use App\Enums\RoleName;
+use App\Enums\TipeBadgeNotifikasi;
 use App\Models\Kost;
 use App\Models\Notifikasi;
 use App\Models\PengaturanNotifikasi;
@@ -11,6 +12,7 @@ use App\Models\TagihanSewa;
 use App\Models\User;
 use App\Repositories\Interfaces\NotifikasiRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class NotifikasiRepository extends BaseRepository implements NotifikasiRepositoryInterface
@@ -56,7 +58,7 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
 
         // Filter Kategori (tab)
         if (!empty($filters['kategori']) && $filters['kategori'] !== KategoriNotifikasi::SEMUA->value) {
-            $query->where('kategori', $filters['kategori']);
+            $this->applyCategoryFilter($query, (string) $filters['kategori']);
         }
 
         // Filter Status Pembacaan
@@ -136,12 +138,24 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
             ? $this->model->newQuery()
             : $this->model->newQuery()->where('user_id', $user->id);
 
+        $tagihanQuery = clone $baseQuery;
+        $this->applyCategoryFilter($tagihanQuery, KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value);
+
+        $infoKamarQuery = clone $baseQuery;
+        $this->applyCategoryFilter($infoKamarQuery, KategoriNotifikasi::INFO_KAMAR->value);
+
+        $laporanQuery = clone $baseQuery;
+        $this->applyCategoryFilter($laporanQuery, KategoriNotifikasi::LAPORAN_KELUHAN->value);
+
+        $promoQuery = clone $baseQuery;
+        $this->applyCategoryFilter($promoQuery, KategoriNotifikasi::PROMO_KOMUNITAS->value);
+
         return [
             'semua'              => (clone $baseQuery)->count(),
-            'tagihan_pembayaran' => (clone $baseQuery)->where('kategori', KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value)->count(),
-            'info_kamar'         => (clone $baseQuery)->where('kategori', KategoriNotifikasi::INFO_KAMAR->value)->count(),
-            'laporan_keluhan'    => (clone $baseQuery)->where('kategori', KategoriNotifikasi::LAPORAN_KELUHAN->value)->count(),
-            'promo_komunitas'    => (clone $baseQuery)->where('kategori', KategoriNotifikasi::PROMO_KOMUNITAS->value)->count(),
+            'tagihan_pembayaran' => $tagihanQuery->count(),
+            'info_kamar'         => $infoKamarQuery->count(),
+            'laporan_keluhan'    => $laporanQuery->count(),
+            'promo_komunitas'    => $promoQuery->count(),
         ];
     }
 
@@ -179,10 +193,49 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
         }
 
         if (!empty($kategori) && $kategori !== KategoriNotifikasi::SEMUA->value) {
-            $query->where('kategori', $kategori);
+            $this->applyCategoryFilter($query, $kategori);
         }
 
         return $query->update(['dibaca_pada' => now()]);
+    }
+
+    /**
+     * Terapkan filter kategori notifikasi secara konsisten untuk daftar, counter, dan mark-all-read.
+     */
+    protected function applyCategoryFilter(Builder $query, string $kategori): void
+    {
+        match ($kategori) {
+            KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value => $query->whereIn('kategori', [
+                KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+                KategoriNotifikasi::KEUANGAN->value,
+                KategoriNotifikasi::BOOKING->value,
+            ]),
+            KategoriNotifikasi::LAPORAN_KELUHAN->value => $query->where(function (Builder $q): void {
+                $q->whereIn('kategori', [
+                    KategoriNotifikasi::LAPORAN_KELUHAN->value,
+                    KategoriNotifikasi::MODERASI->value,
+                ])
+                    ->orWhere('tipe_badge', TipeBadgeNotifikasi::LAPORAN_BARU->value)
+                    ->orWhere('referensi_tipe', 'laporan_kerusakan');
+            }),
+            KategoriNotifikasi::INFO_KAMAR->value => $query
+                ->whereIn('kategori', [
+                    KategoriNotifikasi::INFO_KAMAR->value,
+                    KategoriNotifikasi::PROPERTI->value,
+                    KategoriNotifikasi::VERIFIKASI->value,
+                    KategoriNotifikasi::PENGHUNI->value,
+                ])
+                ->where(function (Builder $q): void {
+                    $q->whereNull('tipe_badge')
+                        ->orWhere('tipe_badge', '!=', TipeBadgeNotifikasi::LAPORAN_BARU->value);
+                })
+                ->where(function (Builder $q): void {
+                    $q->whereNull('referensi_tipe')
+                        ->orWhere('referensi_tipe', '!=', 'laporan_kerusakan');
+                }),
+            KategoriNotifikasi::PROMO_KOMUNITAS->value => $query->where('kategori', KategoriNotifikasi::PROMO_KOMUNITAS->value),
+            default                                   => $query->where('kategori', $kategori),
+        };
     }
 
     public function deleteForUser(string $id, User $user): bool

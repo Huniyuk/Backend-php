@@ -75,6 +75,51 @@ class KamarRepository extends BaseRepository implements KamarRepositoryInterface
         return $query->orderBy('harga_sewa_per_bulan')->latest()->paginate($perPage);
     }
 
+    public function getOwnerSummary(string $ownerId, array $filters = []): array
+    {
+        $baseQuery = $this->model->newQuery()
+            ->whereHas('kost', function (Builder $q) use ($ownerId): void {
+                $q->where('user_id', $ownerId)
+                    ->orWhereHas('ownerKosts', fn (Builder $oq) => $oq->where('user_id', $ownerId));
+            })
+            ->when($filters['kost_id'] ?? null, fn (Builder $q, string $kostId) => $q->where('kost_id', $kostId));
+
+        $totalKamar = (clone $baseQuery)->count();
+        $totalUnit = (int) (clone $baseQuery)->sum('jumlah_unit');
+        $kamarKosong = (int) (clone $baseQuery)->where('status_kamar', 'tersedia')->sum('sisa_unit');
+        $kamarTerisi = max(0, $totalUnit - $kamarKosong);
+
+        $tersedia = (clone $baseQuery)->where('status_kamar', 'tersedia')->count();
+        $terisi = (clone $baseQuery)->whereIn('status_kamar', ['terisi', 'penuh'])->count();
+        $maintenance = (clone $baseQuery)->whereIn('status_kamar', ['maintenance', 'perbaikan'])->count();
+        $adaTiket = (clone $baseQuery)->whereHas('tiketAktif')->count();
+
+        $byLantai = [];
+        $lantaiRows = (clone $baseQuery)
+            ->selectRaw('lantai, COUNT(*) as total')
+            ->groupBy('lantai')
+            ->get();
+
+        foreach ($lantaiRows as $row) {
+            $label = trim((string) ($row->lantai ?? ''));
+            $key = $label !== '' ? $label : 'Lainnya';
+            $byLantai[$key] = ($byLantai[$key] ?? 0) + (int) $row->total;
+        }
+
+        return [
+            'total_kamar'  => $totalKamar,
+            'total_unit'   => $totalUnit,
+            'kamar_kosong' => $kamarKosong,
+            'kamar_terisi' => $kamarTerisi,
+            'tersedia'     => $tersedia,
+            'terisi'       => $terisi,
+            'maintenance'  => $maintenance,
+            'perbaikan'    => $maintenance,
+            'ada_tiket'    => $adaTiket,
+            'by_lantai'    => $byLantai,
+        ];
+    }
+
     public function createKamar(array $data): Kamar
     {
         $jumlahUnit = max(1, (int) ($data['jumlah_unit'] ?? 1));

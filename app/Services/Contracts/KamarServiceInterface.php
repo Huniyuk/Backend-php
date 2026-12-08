@@ -15,6 +15,11 @@ interface KamarServiceInterface
 
     public function lihatByOwner(User $owner, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function ringkasanByOwner(User $owner, array $filters = []): array;
+
     public function lihatDetail(string $id, ?User $ownerActor = null): Kamar;
 
     /**

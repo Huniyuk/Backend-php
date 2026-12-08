@@ -38,7 +38,7 @@ class ReservasiService implements ReservasiServiceInterface
 
         /** @var Kost $kost */
         $kost = $this->kostRepository->findOrFail($kostId);
-        if (strtolower(trim((string) ($kost->status_kamar ?? ''))) === 'penuh') {
+        if ($kost->isPenuh()) {
             throw new UnprocessableEntityHttpException('Maaf, kamar kost ini sudah penuh dan tidak dapat disewa.');
         }
 

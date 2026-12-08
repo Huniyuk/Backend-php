@@ -51,6 +51,89 @@ class Kost extends Model
     }
 
     /**
+     * Ambil harga sewa pokok bulanan kos, fallback ke harga kamar termurah bila harga kos 0/null.
+     */
+    protected function getHargaSewaPokok(): int
+    {
+        $basePrice = max(0, (int) ($this->harga ?? 0));
+        if ($basePrice > 0) {
+            return $basePrice;
+        }
+
+        if ($this->relationLoaded('kamars')) {
+            $minKamarPrice = $this->kamars
+                ->pluck('harga_sewa_per_bulan')
+                ->map(static fn ($price): int => (int) $price)
+                ->filter(static fn (int $price): bool => $price > 0)
+                ->min();
+
+            return $minKamarPrice ? (int) $minKamarPrice : 0;
+        }
+
+        $minKamarPrice = $this->kamars()
+            ->where('harga_sewa_per_bulan', '>', 0)
+            ->min('harga_sewa_per_bulan');
+
+        return $minKamarPrice ? (int) $minKamarPrice : 0;
+    }
+
+    /**
+     * Hitung ringkasan ketersediaan kamar dan jumlah tipe kamar kos secara konsisten.
+     *
+     * @return array<string, int|bool|string>
+     */
+    public function hitungRingkasanKamar(): array
+    {
+        if ($this->relationLoaded('kamars') && $this->kamars->isNotEmpty()) {
+            $kamarsCount = $this->kamars->count();
+            $unitSum = (int) $this->kamars->sum('jumlah_unit');
+            $jumlahKamar = $unitSum > 0 ? $unitSum : (int) ($this->jumlah_kamar ?? 0);
+            $kamarKosong = (int) $this->kamars->where('status_kamar', 'tersedia')->sum('sisa_unit');
+        } else {
+            $kamarsCount = $this->relationLoaded('kamars') ? 0 : (int) ($this->kamars_count ?? 0);
+            $jumlahKamar = (int) ($this->jumlah_kamar ?? 0);
+            $kamarKosong = max(0, (int) ($this->sisa_kamar ?? $jumlahKamar));
+        }
+
+        $kamarTerisi = max(0, $jumlahKamar - $kamarKosong);
+        $statusKamar = $kamarsCount > 0
+            ? ($kamarKosong > 0 ? 'Tersedia' : 'Penuh')
+            : ($this->status_kamar ?: ($kamarKosong > 0 ? 'Tersedia' : 'Penuh'));
+
+        return [
+            'jumlah_kamar' => $jumlahKamar,
+            'sisa_kamar'   => $kamarKosong,
+            'kamar_kosong' => $kamarKosong,
+            'kamar_terisi' => $kamarTerisi,
+            'kamars_count' => $kamarsCount,
+            'has_kamars'   => $kamarsCount > 0,
+            'status_kamar' => $statusKamar,
+        ];
+    }
+
+    /**
+     * Tentukan apakah kos penuh berdasarkan unit kamar tersedia (bukan kolom status_kamar yang bisa basi).
+     */
+    public function isPenuh(): bool
+    {
+        if ($this->relationLoaded('kamars')) {
+            if ($this->kamars->isNotEmpty()) {
+                return (int) $this->kamars
+                    ->where('status_kamar', 'tersedia')
+                    ->where('sisa_unit', '>', 0)
+                    ->sum('sisa_unit') <= 0;
+            }
+        } elseif ($this->kamars()->exists()) {
+            return (int) $this->kamars()
+                ->where('status_kamar', 'tersedia')
+                ->where('sisa_unit', '>', 0)
+                ->sum('sisa_unit') <= 0;
+        }
+
+        return strtolower(trim((string) ($this->status_kamar ?? ''))) === 'penuh';
+    }
+
+    /**
      * Relasi daftar kamar milik kost ini.
      */
     public function kamars(): HasMany
