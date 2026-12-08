@@ -17,7 +17,7 @@ interface KostServiceInterface
 
     public function lihatSemua(int $perPage = 15): LengthAwarePaginator;
 
-    public function lihatKost(string $id): Kost;
+    public function lihatKost(string $id, ?User $ownerActor = null): Kost;
 
     /**
      * @param array<mixed> $data

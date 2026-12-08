@@ -62,6 +62,21 @@ class KamarResource extends JsonResource
                 'nama_kost' => $this->kost->nama_kost,
                 'alamat'    => $this->kost->alamat,
             ]),
+            'penghuni'                  => $this->whenLoaded('penghuniAktif', function () {
+                $aktif = $this->penghuniAktif->first();
+
+                return $aktif ? new PenghuniKamarResource($aktif) : null;
+            }),
+            'penghuni_list'             => $this->whenLoaded('penghuniAktif', fn () => PenghuniKamarResource::collection($this->penghuniAktif)),
+            'jumlah_tiket_aktif'        => $this->whenLoaded('tiketAktif', fn () => $this->tiketAktif->count()),
+            'tiket_aktif'               => $this->whenLoaded('tiketAktif', fn () => $this->tiketAktif->map(fn ($t) => [
+                'id'          => $t->id,
+                'nomor_tiket' => $t->nomor_tiket,
+                'judul'       => $t->judul,
+                'kategori'    => $t->kategori,
+                'status'      => $t->status,
+                'prioritas'   => $t->prioritas,
+            ])->values()),
         ];
     }
 }

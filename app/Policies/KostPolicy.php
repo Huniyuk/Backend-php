@@ -13,6 +13,15 @@ class KostPolicy
         return true;
     }
 
+    public function viewOwned(User $user, Kost $kost): bool
+    {
+        if ($user->hasRole(RoleName::ADMIN->value)) {
+            return true;
+        }
+
+        return $user->hasRole(RoleName::OWNER_KOS->value) && $kost->isOwnedBy($user);
+    }
+
     public function create(User $user): bool
     {
         return $user->hasAnyRole([RoleName::ADMIN->value, RoleName::OWNER_KOS->value]);
@@ -20,11 +29,7 @@ class KostPolicy
 
     public function update(User $user, Kost $kost): bool
     {
-        if ($user->hasRole(RoleName::ADMIN->value)) {
-            return true;
-        }
-
-        return $user->hasRole(RoleName::OWNER_KOS->value) && $kost->user_id === $user->id;
+        return $this->viewOwned($user, $kost);
     }
 
     public function delete(User $user, Kost $kost): bool

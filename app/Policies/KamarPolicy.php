@@ -14,22 +14,28 @@ class KamarPolicy
         return true;
     }
 
+    public function viewOwned(User $user, Kamar $kamar): bool
+    {
+        if ($user->hasRole(RoleName::ADMIN->value)) {
+            return true;
+        }
+
+        return $user->hasRole(RoleName::OWNER_KOS->value)
+            && ($kamar->kost?->isOwnedBy($user) ?? false);
+    }
+
     public function create(User $user, Kost $kost): bool
     {
         if ($user->hasRole(RoleName::ADMIN->value)) {
             return true;
         }
 
-        return $user->hasRole(RoleName::OWNER_KOS->value) && $kost->user_id === $user->id;
+        return $user->hasRole(RoleName::OWNER_KOS->value) && $kost->isOwnedBy($user);
     }
 
     public function update(User $user, Kamar $kamar): bool
     {
-        if ($user->hasRole(RoleName::ADMIN->value)) {
-            return true;
-        }
-
-        return $user->hasRole(RoleName::OWNER_KOS->value) && $kamar->kost?->user_id === $user->id;
+        return $this->viewOwned($user, $kamar);
     }
 
     public function delete(User $user, Kamar $kamar): bool

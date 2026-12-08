@@ -24,6 +24,7 @@ class FilterKamarRequest extends FormRequest
             'kapasitas_min' => ['nullable', 'integer', 'min:1', 'max:10'],
             'fasilitas'     => ['nullable', 'string', 'max:100'],
             'search'        => ['nullable', 'string', 'max:100'],
+            'ada_tiket'     => ['nullable', 'boolean'],
             'per_page'      => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }

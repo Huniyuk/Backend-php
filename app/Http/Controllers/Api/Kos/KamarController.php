@@ -30,6 +30,7 @@ class KamarController extends Controller
             'kapasitas_min',
             'fasilitas',
             'search',
+            'ada_tiket',
         ]);
         $perPage = (int) ($request->validated('per_page') ?? 15);
         $kamars = $this->kamarService->lihatSemua($filters, $perPage);
@@ -52,9 +53,11 @@ class KamarController extends Controller
             'kapasitas_min',
             'fasilitas',
             'search',
+            'ada_tiket',
         ]);
         $perPage = (int) ($request->validated('per_page') ?? 15);
-        $kamars = $this->kamarService->lihatByKost($kostId, $filters, $perPage);
+        $ownerActor = $this->isOwnerRoute($request) ? $request->user() : null;
+        $kamars = $this->kamarService->lihatByKost($kostId, $filters, $perPage, $ownerActor);
 
         return $this->paginatedResponse(
             $kamars,
@@ -75,6 +78,7 @@ class KamarController extends Controller
             'kapasitas_min',
             'fasilitas',
             'search',
+            'ada_tiket',
         ]);
         $perPage = (int) ($request->validated('per_page') ?? 15);
         $kamars = $this->kamarService->lihatByOwner($request->user(), $filters, $perPage);
@@ -102,9 +106,10 @@ class KamarController extends Controller
         );
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
-        $kamar = $this->kamarService->lihatDetail($id);
+        $ownerActor = $this->isOwnerRoute($request) ? $request->user() : null;
+        $kamar = $this->kamarService->lihatDetail($id, $ownerActor);
 
         return $this->successResponse(
             new DetailKamarResource($kamar),
@@ -132,6 +137,11 @@ class KamarController extends Controller
         $this->kamarService->hapusKamar($request->user(), $id);
 
         return $this->successResponse(null, 'Data kamar berhasil dihapus.', 200, [], false);
+    }
+
+    protected function isOwnerRoute(Request $request): bool
+    {
+        return $request->is('api/owner/*') || $request->is('api/v1/owner/*');
     }
 
     protected function extractUploadedFiles(Request $request): array

@@ -155,4 +155,17 @@ class Kost extends Model
             ->orderBy('urutan')
             ->orderBy('created_at');
     }
+
+    public function isOwnedBy(User $user): bool
+    {
+        if ($this->user_id === $user->id) {
+            return true;
+        }
+
+        if ($this->relationLoaded('ownerKosts')) {
+            return $this->ownerKosts->contains('user_id', $user->id);
+        }
+
+        return $this->ownerKosts()->where('user_id', $user->id)->exists();
+    }
 }

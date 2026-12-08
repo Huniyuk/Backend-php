@@ -27,22 +27,39 @@ class KamarService implements KamarServiceInterface
         return $this->kamarRepository->paginateAll($filters, $perPage);
     }
 
-    public function lihatByKost(string $kostId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function lihatByKost(string $kostId, array $filters = [], int $perPage = 15, ?User $ownerActor = null): LengthAwarePaginator
     {
-        $this->kostRepository->findOrFail($kostId);
+        /** @var Kost $kost */
+        $kost = $this->kostRepository->findOrFail($kostId);
+
+        if ($ownerActor !== null) {
+            Gate::forUser($ownerActor)->authorize('viewOwned', $kost);
+        }
 
         return $this->kamarRepository->getByKost($kostId, $filters, $perPage);
     }
 
     public function lihatByOwner(User $owner, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
+        if (!empty($filters['kost_id'])) {
+            /** @var Kost $kost */
+            $kost = $this->kostRepository->findOrFail((string) $filters['kost_id']);
+            Gate::forUser($owner)->authorize('viewOwned', $kost);
+        }
+
         return $this->kamarRepository->getByOwner($owner->id, $filters, $perPage);
     }
 
-    public function lihatDetail(string $id): Kamar
+    public function lihatDetail(string $id, ?User $ownerActor = null): Kamar
     {
-        /** @var Kamar */
-        return $this->kamarRepository->findOrFail($id);
+        /** @var Kamar $kamar */
+        $kamar = $this->kamarRepository->findOrFail($id);
+
+        if ($ownerActor !== null) {
+            Gate::forUser($ownerActor)->authorize('viewOwned', $kamar);
+        }
+
+        return $kamar;
     }
 
     public function tambahKamar(User $actor, string $kostId, array $data, array $uploadedFiles = []): Kamar

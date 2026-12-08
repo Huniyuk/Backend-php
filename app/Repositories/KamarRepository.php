@@ -12,7 +12,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class KamarRepository extends BaseRepository implements KamarRepositoryInterface
 {
-    protected const DEFAULT_RELATIONS = ['kost.user', 'fasilitas', 'media'];
+    protected const DEFAULT_RELATIONS = [
+        'kost.user',
+        'fasilitas',
+        'media',
+        'penghuniAktif.user',
+        'penghuniAktif.tagihan',
+        'tiketAktif',
+    ];
 
     public function __construct(
         Kamar $model,
@@ -238,11 +245,22 @@ class KamarRepository extends BaseRepository implements KamarRepositoryInterface
                     $sub->where('nama_kamar', 'LIKE', "%{$search}%")
                         ->orWhere('nomor_kamar', 'LIKE', "%{$search}%")
                         ->orWhere('tipe_kamar', 'LIKE', "%{$search}%")
-                        ->orWhere('deskripsi_kamar', 'LIKE', "%{$search}%");
+                        ->orWhere('deskripsi_kamar', 'LIKE', "%{$search}%")
+                        ->orWhereHas('penghuniAktif.user', fn (Builder $u) => $u->where('name', 'LIKE', "%{$search}%"));
                 });
             })
             ->when($filters['fasilitas'] ?? null, function (Builder $q, string $fasilitas): void {
                 $q->whereHas('fasilitas', fn (Builder $sub) => $sub->where('nama_fasilitas', 'LIKE', "%{$fasilitas}%"));
-            });
+            })
+            ->when(
+                array_key_exists('ada_tiket', $filters) && $filters['ada_tiket'] !== null && $filters['ada_tiket'] !== '',
+                function (Builder $q) use ($filters): void {
+                    if (filter_var($filters['ada_tiket'], FILTER_VALIDATE_BOOLEAN)) {
+                        $q->whereHas('tiketAktif');
+                    } else {
+                        $q->whereDoesntHave('tiketAktif');
+                    }
+                }
+            );
     }
 }

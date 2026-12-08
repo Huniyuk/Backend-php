@@ -74,6 +74,21 @@ class DetailKamarResource extends JsonResource
                 'kapasitas_maks'                => $kapasitasMaks,
             ],
             'simulasi_harga'  => $this->resource->hitungSimulasiHarga($durasiBulan, $jumlahOrang),
+            'penghuni'        => $this->whenLoaded('penghuniAktif', function () {
+                $aktif = $this->penghuniAktif->first();
+
+                return $aktif ? new PenghuniKamarResource($aktif) : null;
+            }),
+            'penghuni_list'   => $this->whenLoaded('penghuniAktif', fn () => PenghuniKamarResource::collection($this->penghuniAktif)),
+            'jumlah_tiket_aktif' => $this->whenLoaded('tiketAktif', fn () => $this->tiketAktif->count()),
+            'tiket_aktif'     => $this->whenLoaded('tiketAktif', fn () => $this->tiketAktif->map(fn ($t) => [
+                'id'          => $t->id,
+                'nomor_tiket' => $t->nomor_tiket,
+                'judul'       => $t->judul,
+                'kategori'    => $t->kategori,
+                'status'      => $t->status,
+                'prioritas'   => $t->prioritas,
+            ])->values()),
             'created_at'      => $this->created_at?->toISOString(),
             'updated_at'      => $this->updated_at?->toISOString(),
         ];

@@ -11,11 +11,11 @@ interface KamarServiceInterface
 {
     public function lihatSemua(array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-    public function lihatByKost(string $kostId, array $filters = [], int $perPage = 15): LengthAwarePaginator;
+    public function lihatByKost(string $kostId, array $filters = [], int $perPage = 15, ?User $ownerActor = null): LengthAwarePaginator;
 
     public function lihatByOwner(User $owner, array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
-    public function lihatDetail(string $id): Kamar;
+    public function lihatDetail(string $id, ?User $ownerActor = null): Kamar;
 
     /**
      * @param array<UploadedFile> $uploadedFiles

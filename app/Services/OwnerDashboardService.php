@@ -6,11 +6,22 @@ use App\Models\Kost;
 use App\Models\KostUser;
 use App\Models\User;
 use App\Services\Contracts\OwnerDashboardServiceInterface;
+use Illuminate\Support\Facades\Gate;
 
 class OwnerDashboardService implements OwnerDashboardServiceInterface
 {
     public function getDashboardSummary(User $owner, ?string $kostId = null): array
     {
+        if ($kostId !== null) {
+            /** @var Kost $selectedKost */
+            $selectedKost = Kost::query()
+                ->with('ownerKosts')
+                ->where('kost_id', $kostId)
+                ->firstOrFail();
+
+            Gate::forUser($owner)->authorize('viewOwned', $selectedKost);
+        }
+
         $kosts = Kost::query()
             ->with('kamars')
             ->where(function ($q) use ($owner): void {

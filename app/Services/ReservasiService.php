@@ -18,6 +18,7 @@ use App\Services\Contracts\ReservasiServiceInterface;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -176,6 +177,12 @@ class ReservasiService implements ReservasiServiceInterface
 
     public function lihatReservasiOwner(User $owner, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
+        if (!empty($filters['kost_id'])) {
+            /** @var Kost $kost */
+            $kost = $this->kostRepository->findOrFail((string) $filters['kost_id']);
+            Gate::forUser($owner)->authorize('viewOwned', $kost);
+        }
+
         return $this->kostRepository->getReservasiByOwner($owner->id, $filters, $perPage);
     }
 

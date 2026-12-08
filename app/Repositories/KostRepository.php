@@ -25,6 +25,9 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
         'media',
         'kamars.media',
         'kamars.fasilitas',
+        'kamars.penghuniAktif.user',
+        'kamars.penghuniAktif.tagihan',
+        'kamars.tiketAktif',
     ];
 
     protected const RENT_RELATIONS = [

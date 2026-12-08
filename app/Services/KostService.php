@@ -53,10 +53,16 @@ class KostService implements KostServiceInterface
         return $this->kostRepository->paginateAll($perPage);
     }
 
-    public function lihatKost(string $id): Kost
+    public function lihatKost(string $id, ?User $ownerActor = null): Kost
     {
-        /** @var Kost */
-        return $this->kostRepository->findOrFail($id);
+        /** @var Kost $kost */
+        $kost = $this->kostRepository->findOrFail($id);
+
+        if ($ownerActor !== null) {
+            Gate::forUser($ownerActor)->authorize('viewOwned', $kost);
+        }
+
+        return $kost;
     }
 
     public function ubahKost(User $user, array $data, array $uploadedMedia = []): Kost

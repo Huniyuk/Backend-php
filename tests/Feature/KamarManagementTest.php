@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Enums\StatusLaporanKerusakan;
+use App\Enums\StatusTagihan;
 use App\Models\Fasilitas;
 use App\Models\Kamar;
 use App\Models\Kost;
 use App\Models\KostUser;
+use App\Models\LaporanKerusakan;
 use App\Models\Role;
+use App\Models\TagihanSewa;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -539,5 +543,344 @@ class KamarManagementTest extends TestCase
         $res->assertStatus(200)
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.status_verifikasi', 'terverifikasi');
+    }
+
+    public function test_kamar_dan_properti_menampilkan_penghuni_aktif_dan_kosong_jika_tidak_disewa(): void
+    {
+        $kamar = Kamar::create([
+            'kost_id'              => $this->kost->kost_id,
+            'nama_kamar'           => 'Kamar Mawar 01',
+            'nomor_kamar'          => 'M-01',
+            'harga_sewa_per_bulan' => 1500000,
+            'kapasitas_maks'       => 2,
+            'jumlah_unit'          => 2,
+            'sisa_unit'            => 2,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        // 1. Belum ada penghuni atau baru pending -> penghuni null, penghuni_list []
+        $pendingRent = KostUser::create([
+            'user_id'        => $this->penghuni->id,
+            'kost_id'        => $this->kost->kost_id,
+            'kamar_id'       => $kamar->kamar_id,
+            'tanggal_masuk'  => '2026-12-01',
+            'durasi_bulan'   => 1,
+            'tanggal_keluar' => '2027-01-01',
+            'total_harga'    => 1500000,
+            'status'         => 'pending',
+        ]);
+
+        foreach ([
+            '/api/owner/rooms',
+            "/api/owner/kosts/{$this->kost->kost_id}/rooms",
+            "/api/owner/rooms/{$kamar->kamar_id}",
+        ] as $endpoint) {
+            $res = $this->actingAs($this->owner, 'sanctum')->getJson($endpoint);
+            $res->assertStatus(200);
+
+            if (str_ends_with($endpoint, $kamar->kamar_id)) {
+                $res->assertJsonPath('data.penghuni', null)
+                    ->assertJsonCount(0, 'data.penghuni_list');
+            } else {
+                $res->assertJsonPath('data.0.penghuni', null)
+                    ->assertJsonCount(0, 'data.0.penghuni_list');
+            }
+        }
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson('/api/owner/view-all')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.kamars.0.penghuni', null)
+            ->assertJsonCount(0, 'data.0.kamars.0.penghuni_list');
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/view-kost-details/{$this->kost->kost_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.kamars.0.penghuni', null)
+            ->assertJsonCount(0, 'data.kamars.0.penghuni_list');
+
+        // 2. Penghuni disetujui, punya avatar lokal, tagihan lunas & 1 tiket kerusakan aktif -> muncul lengkap
+        $this->penghuni->update([
+            'name'   => 'Andi Penghuni',
+            'avatar' => 'avatars/tenant.webp',
+        ]);
+
+        $tagihan = TagihanSewa::create([
+            'user_id'              => $this->penghuni->id,
+            'kost_id'              => $this->kost->kost_id,
+            'kamar_id'             => $kamar->kamar_id,
+            'kamar_nomor'          => 'M-01',
+            'periode_sewa_mulai'   => '2026-12-01',
+            'periode_sewa_selesai' => '2027-01-01',
+            'jatuh_tempo'          => now()->addDays(3),
+            'biaya_sewa'           => 1500000,
+            'total_tagihan'        => 1500000,
+            'status'               => StatusTagihan::LUNAS->value,
+            'tanggal_bayar'        => now(),
+        ]);
+
+        $pendingRent->update([
+            'status'          => 'disetujui',
+            'tagihan_id'      => $tagihan->id,
+            'jumlah_penghuni' => 2,
+            'nama_penghuni'   => ['Andi Penghuni', 'Budi'],
+        ]);
+
+        $tiket = LaporanKerusakan::create([
+            'user_id'     => $this->penghuni->id,
+            'kost_id'     => $this->kost->kost_id,
+            'kamar_id'    => $kamar->kamar_id,
+            'kamar_nomor' => 'M-01',
+            'kategori'    => 'pipa_kamar_mandi',
+            'judul'       => 'Kran Air Kamar Mandi Bocor',
+            'deskripsi'   => 'Kran wastafel terus menetes.',
+            'status'      => StatusLaporanKerusakan::MENUNGGU->value,
+            'prioritas'   => 'tinggi',
+        ]);
+
+        $kamarKosong = Kamar::create([
+            'kost_id'              => $this->kost->kost_id,
+            'nama_kamar'           => 'Kamar Melati Kosong',
+            'nomor_kamar'          => 'M-02',
+            'harga_sewa_per_bulan' => 1800000,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        $expectedAvatar = Storage::disk('public')->url('avatars/tenant.webp');
+
+        foreach ([
+            '/api/owner/rooms?search=Andi',
+            "/api/owner/kosts/{$this->kost->kost_id}/rooms?ada_tiket=1",
+        ] as $endpoint) {
+            $this->actingAs($this->owner, 'sanctum')
+                ->getJson($endpoint)
+                ->assertStatus(200)
+                ->assertJsonCount(1, 'data')
+                ->assertJsonCount(1, 'data.0.penghuni_list')
+                ->assertJsonPath('data.0.id', $kamar->kamar_id)
+                ->assertJsonPath('data.0.penghuni.id', $this->penghuni->id)
+                ->assertJsonPath('data.0.penghuni.nama', 'Andi Penghuni')
+                ->assertJsonPath('data.0.penghuni.name', 'Andi Penghuni')
+                ->assertJsonPath('data.0.penghuni.inisial', 'AP')
+                ->assertJsonPath('data.0.penghuni.email', $this->penghuni->email)
+                ->assertJsonPath('data.0.penghuni.phone_number', $this->penghuni->phone_number)
+                ->assertJsonPath('data.0.penghuni.avatar', $expectedAvatar)
+                ->assertJsonPath('data.0.penghuni.status_sewa', 'disetujui')
+                ->assertJsonPath('data.0.penghuni.status_pembayaran', StatusTagihan::LUNAS->value)
+                ->assertJsonPath('data.0.penghuni.sudah_lunas', true)
+                ->assertJsonPath('data.0.penghuni.label_pembayaran', 'Lunas Bulan Ini')
+                ->assertJsonPath('data.0.penghuni.masa_sewa_label', 'Hingga Jan 2027 (1 Bln)')
+                ->assertJsonPath('data.0.penghuni.tagihan.id', $tagihan->id)
+                ->assertJsonPath('data.0.jumlah_tiket_aktif', 1)
+                ->assertJsonPath('data.0.tiket_aktif.0.id', $tiket->id)
+                ->assertJsonPath('data.0.tiket_aktif.0.judul', 'Kran Air Kamar Mandi Bocor');
+        }
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/rooms/{$kamar->kamar_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.penghuni.id', $this->penghuni->id)
+            ->assertJsonPath('data.penghuni.inisial', 'AP')
+            ->assertJsonPath('data.penghuni.label_pembayaran', 'Lunas Bulan Ini')
+            ->assertJsonPath('data.penghuni.masa_sewa_label', 'Hingga Jan 2027 (1 Bln)')
+            ->assertJsonPath('data.penghuni.avatar', $expectedAvatar)
+            ->assertJsonPath('data.jumlah_tiket_aktif', 1)
+            ->assertJsonCount(1, 'data.penghuni_list');
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/rooms/{$kamarKosong->kamar_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.penghuni', null)
+            ->assertJsonCount(0, 'data.penghuni_list')
+            ->assertJsonPath('data.jumlah_tiket_aktif', 0);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson('/api/owner/view-all')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.kamars.0.penghuni.id', $this->penghuni->id)
+            ->assertJsonPath('data.0.kamars.0.penghuni.nama', 'Andi Penghuni')
+            ->assertJsonPath('data.0.kamars.0.penghuni.label_pembayaran', 'Lunas Bulan Ini')
+            ->assertJsonPath('data.0.kamars.0.jumlah_tiket_aktif', 1);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/view-kost-details/{$this->kost->kost_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.kamars.0.penghuni.id', $this->penghuni->id)
+            ->assertJsonPath('data.kamars.0.penghuni.avatar', $expectedAvatar)
+            ->assertJsonPath('data.kamars.0.penghuni.masa_sewa_label', 'Hingga Jan 2027 (1 Bln)')
+            ->assertJsonCount(1, 'data.kamars.0.penghuni_list')
+            ->assertJsonPath('data.kamars.1.penghuni', null)
+            ->assertJsonCount(0, 'data.kamars.1.penghuni_list');
+
+        // 3. OAuth avatar URL eksternal tidak dibungkus Storage::url
+        $oauthUrl = 'https://lh3.googleusercontent.com/a/tenant-avatar';
+        $this->penghuni->update(['avatar' => $oauthUrl]);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/rooms/{$kamar->kamar_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.penghuni.avatar', $oauthUrl);
+
+        // 4. Jika status diubah ke ditolak -> kembali kosong
+        $pendingRent->update(['status' => 'ditolak']);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/rooms/{$kamar->kamar_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.penghuni', null)
+            ->assertJsonCount(0, 'data.penghuni_list');
+    }
+
+    public function test_owner_with_multiple_kosts_can_switch_kost_rooms_and_blocks_other_owners(): void
+    {
+        $kos1 = $this->kost; // dimiliki $this->owner
+        $kos2 = Kost::create([
+            'user_id'      => $this->owner->id,
+            'nama_kost'    => 'Kost Melati 2',
+            'jumlah_kamar' => 2,
+            'sisa_kamar'   => 2,
+            'status_kamar' => 'Tersedia',
+            'alamat'       => 'Jl. Thamrin No. 2, Jakarta',
+            'harga'        => 1800000,
+        ]);
+        $kos3 = Kost::create([
+            'user_id'      => $this->otherOwner->id,
+            'nama_kost'    => 'Kost Eksternal Milik Owner Lain',
+            'jumlah_kamar' => 1,
+            'sisa_kamar'   => 1,
+            'status_kamar' => 'Tersedia',
+            'alamat'       => 'Jl. Kuningan No. 9, Jakarta',
+            'harga'        => 2500000,
+        ]);
+
+        $kamarKos1A = Kamar::create([
+            'kost_id'              => $kos1->kost_id,
+            'nama_kamar'           => 'Kos 1 - Kamar A',
+            'nomor_kamar'          => '1A',
+            'harga_sewa_per_bulan' => 1200000,
+            'jumlah_unit'          => 1,
+            'sisa_unit'            => 1,
+            'status_kamar'         => 'tersedia',
+        ]);
+        $kamarKos1B = Kamar::create([
+            'kost_id'              => $kos1->kost_id,
+            'nama_kamar'           => 'Kos 1 - Kamar B',
+            'nomor_kamar'          => '1B',
+            'harga_sewa_per_bulan' => 1400000,
+            'jumlah_unit'          => 1,
+            'sisa_unit'            => 1,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        $kamarKos2A = Kamar::create([
+            'kost_id'              => $kos2->kost_id,
+            'nama_kamar'           => 'Kos 2 - Kamar A',
+            'nomor_kamar'          => '2A',
+            'harga_sewa_per_bulan' => 1800000,
+            'jumlah_unit'          => 1,
+            'sisa_unit'            => 1,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        $kamarKos3 = Kamar::create([
+            'kost_id'              => $kos3->kost_id,
+            'nama_kamar'           => 'Kos 3 - Kamar Rahasia',
+            'nomor_kamar'          => '3A',
+            'harga_sewa_per_bulan' => 2500000,
+            'jumlah_unit'          => 1,
+            'sisa_unit'            => 1,
+            'status_kamar'         => 'tersedia',
+        ]);
+
+        // 1. Daftar kost milik owner hanya menampilkan Kos 1 & Kos 2 (tidak pernah Kos 3 milik owner lain)
+        foreach (['/api/owner/kost-owner', '/api/owner/view-all', '/api/owner/view-all-details'] as $listUrl) {
+            $res = $this->actingAs($this->owner, 'sanctum')->getJson($listUrl);
+            $res->assertStatus(200)->assertJsonCount(2, 'data');
+
+            $returnedIds = collect($res->json('data'))->pluck('id')->all();
+            $this->assertContains($kos1->kost_id, $returnedIds);
+            $this->assertContains($kos2->kost_id, $returnedIds);
+            $this->assertNotContains($kos3->kost_id, $returnedIds);
+        }
+
+        // 2. Tanpa filter kost_id: muncul semua kamar Kos 1 & Kos 2 (3 kamar), bukan Kos 3
+        $allOwnerRooms = $this->actingAs($this->owner, 'sanctum')
+            ->getJson('/api/owner/rooms')
+            ->assertStatus(200)
+            ->assertJsonCount(3, 'data');
+        $allRoomIds = collect($allOwnerRooms->json('data'))->pluck('id')->all();
+        $this->assertNotContains($kamarKos3->kamar_id, $allRoomIds);
+
+        // 3. Memilih Kos 1 -> hanya muncul kamar Kos 1
+        foreach ([
+            "/api/owner/rooms?kost_id={$kos1->kost_id}",
+            "/api/owner/kosts/{$kos1->kost_id}/rooms",
+        ] as $kos1RoomsUrl) {
+            $res = $this->actingAs($this->owner, 'sanctum')
+                ->getJson($kos1RoomsUrl)
+                ->assertStatus(200)
+                ->assertJsonCount(2, 'data');
+
+            $ids = collect($res->json('data'))->pluck('id')->all();
+            $this->assertEqualsCanonicalizing([$kamarKos1A->kamar_id, $kamarKos1B->kamar_id], $ids);
+        }
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/view-kost-details/{$kos1->kost_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.id', $kos1->kost_id)
+            ->assertJsonCount(2, 'data.kamars');
+
+        // 4. Memilih Kos 2 -> hanya muncul kamar Kos 2
+        foreach ([
+            "/api/owner/rooms?kost_id={$kos2->kost_id}",
+            "/api/owner/kosts/{$kos2->kost_id}/rooms",
+        ] as $kos2RoomsUrl) {
+            $this->actingAs($this->owner, 'sanctum')
+                ->getJson($kos2RoomsUrl)
+                ->assertStatus(200)
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $kamarKos2A->kamar_id);
+        }
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->getJson("/api/owner/view-kost-details/{$kos2->kost_id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.id', $kos2->kost_id)
+            ->assertJsonCount(1, 'data.kamars')
+            ->assertJsonPath('data.kamars.0.id', $kamarKos2A->kamar_id);
+
+        // 5. Anti-IDOR: owner tidak boleh mengakses kost atau kamar milik owner lain (Kos 3)
+        foreach ([
+            "/api/owner/rooms?kost_id={$kos3->kost_id}",
+            "/api/owner/kosts/{$kos3->kost_id}/rooms",
+            "/api/v1/owner/kosts/{$kos3->kost_id}/rooms",
+            "/api/owner/rooms/{$kamarKos3->kamar_id}",
+            "/api/owner/view-kost/{$kos3->kost_id}",
+            "/api/owner/view-kost-details/{$kos3->kost_id}",
+            "/api/owner/view-kost-details-full/{$kos3->kost_id}",
+            "/api/owner/dashboard?kost_id={$kos3->kost_id}",
+            "/api/owner/filter-reservation?kost_id={$kos3->kost_id}",
+        ] as $forbiddenEndpoint) {
+            $this->actingAs($this->owner, 'sanctum')
+                ->getJson($forbiddenEndpoint)
+                ->assertStatus(403)
+                ->assertJson(['success' => false]);
+        }
+
+        // 6. Route admin, tenant, dan publik tetap berjalan normal
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/admin/kosts/{$kos3->kost_id}/rooms")
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->getJson("/api/tenant/kosts/{$kos3->kost_id}/rooms")
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data');
+
+        $this->getJson("/api/kosts/{$kos3->kost_id}/rooms")
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusLaporanKerusakan;
 use App\Traits\HasSewaPricing;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -82,5 +83,28 @@ class Kamar extends Model
     public function laporanKerusakans(): HasMany
     {
         return $this->hasMany(LaporanKerusakan::class, 'kamar_id', 'kamar_id');
+    }
+
+    public function kostUsers(): HasMany
+    {
+        return $this->hasMany(KostUser::class, 'kamar_id', 'kamar_id')
+            ->latest();
+    }
+
+    public function penghuniAktif(): HasMany
+    {
+        return $this->hasMany(KostUser::class, 'kamar_id', 'kamar_id')
+            ->where('status', 'disetujui')
+            ->latest();
+    }
+
+    public function tiketAktif(): HasMany
+    {
+        return $this->hasMany(LaporanKerusakan::class, 'kamar_id', 'kamar_id')
+            ->whereIn('status', [
+                StatusLaporanKerusakan::MENUNGGU->value,
+                StatusLaporanKerusakan::DALAM_PROSES->value,
+            ])
+            ->latest();
     }
 }

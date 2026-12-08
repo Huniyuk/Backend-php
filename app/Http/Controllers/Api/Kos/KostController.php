@@ -39,7 +39,9 @@ class KostController extends Controller
     public function viewAll(Request $request): JsonResponse
     {
         $perPage = (int) $request->query('per_page', 15);
-        $kosts = $this->kostService->lihatSemua($perPage);
+        $kosts = $this->isOwnerRoute($request)
+            ? $this->kostService->lihatKostOwner($request->user(), $perPage)
+            : $this->kostService->lihatSemua($perPage);
 
         return $this->paginatedResponse(
             $kosts,
@@ -48,9 +50,10 @@ class KostController extends Controller
         );
     }
 
-    public function viewKost(string $id): JsonResponse
+    public function viewKost(Request $request, string $id): JsonResponse
     {
-        $kost = $this->kostService->lihatKost($id);
+        $ownerActor = $this->isOwnerRoute($request) ? $request->user() : null;
+        $kost = $this->kostService->lihatKost($id, $ownerActor);
 
         return $this->successResponse(new KostResource($kost), 'Data kost berhasil ditampilkan.');
     }
@@ -58,7 +61,9 @@ class KostController extends Controller
     public function viewDetailAll(Request $request): JsonResponse
     {
         $perPage = (int) $request->query('per_page', 15);
-        $kosts = $this->kostService->lihatSemua($perPage);
+        $kosts = $this->isOwnerRoute($request)
+            ? $this->kostService->lihatKostOwner($request->user(), $perPage)
+            : $this->kostService->lihatSemua($perPage);
 
         return $this->paginatedResponse(
             $kosts,
@@ -67,16 +72,17 @@ class KostController extends Controller
         );
     }
 
-    public function viewDetail(string $id): JsonResponse
+    public function viewDetail(Request $request, string $id): JsonResponse
     {
-        $kost = $this->kostService->lihatKost($id);
+        $ownerActor = $this->isOwnerRoute($request) ? $request->user() : null;
+        $kost = $this->kostService->lihatKost($id, $ownerActor);
 
         return $this->successResponse(new DetailkostResource($kost), 'Detail kost berhasil ditampilkan.');
     }
 
-    public function viewDetailKost(string $id): JsonResponse
+    public function viewDetailKost(Request $request, string $id): JsonResponse
     {
-        return $this->viewDetail($id);
+        return $this->viewDetail($request, $id);
     }
 
     public function update(KostRequest $request, ?string $id = null): JsonResponse
@@ -216,6 +222,11 @@ class KostController extends Controller
             ReservarsiResource::collection($reservasi),
             $message
         );
+    }
+
+    protected function isOwnerRoute(Request $request): bool
+    {
+        return $request->is('api/owner/*') || $request->is('api/v1/owner/*');
     }
 
     protected function extractUploadedMedia(Request $request): array
