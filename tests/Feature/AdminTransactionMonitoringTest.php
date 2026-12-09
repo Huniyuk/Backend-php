@@ -133,6 +133,44 @@ class AdminTransactionMonitoringTest extends TestCase
             ->assertJsonPath('data.tagihan.nomor_invoice', '#INV/KP-202611/0099');
     }
 
+    public function test_admin_transaction_search_matches_payment_method_label_and_bank(): void
+    {
+        $tagihan = TagihanSewa::create([
+            'user_id'              => $this->penghuni->id,
+            'kost_id'              => $this->kost->kost_id,
+            'kamar_nomor'          => '206',
+            'periode_sewa_mulai'   => '2026-12-01',
+            'periode_sewa_selesai' => '2026-12-31',
+            'jatuh_tempo'          => now()->addDays(5),
+            'biaya_sewa'           => 3400000,
+            'total_tagihan'        => 3400000,
+            'status'               => StatusTagihan::SEDANG_DIPROSES->value,
+        ]);
+
+        TransaksiPembayaran::create([
+            'tagihan_id'        => $tagihan->id,
+            'order_id'          => 'HNY-MON-BNI-001',
+            'metode_pembayaran' => MetodePembayaran::BNI_VA->value,
+            'tipe_pembayaran'   => 'bank_transfer',
+            'nomor_va'          => '988123456789',
+            'bank'              => 'bni',
+            'nominal'           => 3400000,
+            'status_transaksi'  => StatusTransaksi::PENDING->value,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/transactions?search=BNI')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_id', 'HNY-MON-BNI-001');
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/transactions?search=Virtual%20Account')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_id', 'HNY-MON-BNI-001');
+    }
+
     public function test_non_admin_cannot_access_transaction_monitoring(): void
     {
         $this->actingAs($this->owner, 'sanctum')
