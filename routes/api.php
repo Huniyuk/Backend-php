@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\TransactionMonitoringController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
+use App\Http\Controllers\Api\Auth\TwoFactorAuthController;
 use App\Http\Controllers\Api\Billing\MidtransWebhookController;
 use App\Http\Controllers\Api\Billing\TagihanController;
 use App\Http\Controllers\Api\Contact\ContactController;
@@ -51,6 +52,9 @@ $registerApiRoutes = static function (): void {
         Route::post('/verify-reset-otp', [AuthController::class, 'verifyResetOtp']);
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
+        Route::post('/2fa/verify-login', [TwoFactorAuthController::class, 'verifyLogin'])
+            ->middleware('throttle:10,1');
+
         Route::middleware('auth:sanctum')->group(function () {
 
             Route::get('/me', [AuthController::class, 'me']);
@@ -60,6 +64,14 @@ $registerApiRoutes = static function (): void {
 
             Route::post('/otp/send', [AuthController::class, 'sendSecurityOtp']);
             Route::post('/otp/verify', [AuthController::class, 'verifySecurityOtp']);
+
+            Route::post('/2fa/setup', [TwoFactorAuthController::class, 'setup']);
+            Route::post('/2fa/confirm', [TwoFactorAuthController::class, 'confirm'])
+                ->middleware('throttle:10,1');
+            Route::post('/2fa/disable', [TwoFactorAuthController::class, 'disable'])
+                ->middleware('throttle:10,1');
+            Route::post('/2fa/recovery-codes', [TwoFactorAuthController::class, 'regenerateRecoveryCodes'])
+                ->middleware('throttle:5,1');
 
             Route::middleware('otp.verified')->group(function () {
                 Route::put('/change-password', [AuthController::class, 'changePassword']);

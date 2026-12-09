@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Models\User;
 use App\Repositories\Interfaces\AuthRepositoryInterface;
 use App\Services\Contracts\Auth\GoogleAuthServiceInterface;
+use App\Services\Contracts\Auth\TwoFactorAuthServiceInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -24,7 +25,8 @@ class GoogleAuthService implements GoogleAuthServiceInterface
     private const CODE_PREFIX = 'google_login_code:';
 
     public function __construct(
-        protected AuthRepositoryInterface $authRepository
+        protected AuthRepositoryInterface $authRepository,
+        protected TwoFactorAuthServiceInterface $twoFactorAuth
     ) {}
 
     public function isConfigured(): bool
@@ -130,6 +132,10 @@ class GoogleAuthService implements GoogleAuthServiceInterface
             throw ValidationException::withMessages([
                 'code' => ['Akun pengguna tidak ditemukan.'],
             ]);
+        }
+
+        if ($user->hasTwoFactorEnabled()) {
+            return $this->twoFactorAuth->createLoginChallenge($user);
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;
