@@ -17,8 +17,9 @@ class UserResource extends JsonResource
             'email'        => $this->email,
             'phone_number' => $this->phone_number,
             'avatar'       => PublicStorageUrl::resolve($this->avatar),
-            'role'         => $this->getRoleNames()->first(),
-            'nama_kos'     => $this->when(
+            'role'               => $this->getRoleNames()->first(),
+            'two_factor_enabled' => $this->hasTwoFactorEnabled(),
+            'nama_kos'           => $this->when(
                 $this->hasRole(RoleName::OWNER_KOS),
                 fn() => $this->kost?->nama_kost
             ),

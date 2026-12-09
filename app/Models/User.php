@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Hidden(['password', 'remember_token', 'password_reset_otp', 'security_otp', 'google_id'])]
+#[Hidden(['password', 'remember_token', 'password_reset_otp', 'security_otp', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_timestamp'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -32,6 +32,10 @@ class User extends Authenticatable
         'password_reset_otp_expires_at',
         'security_otp',
         'security_otp_expires_at',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'two_factor_confirmed_at',
+        'two_factor_last_timestamp',
     ];
 
     protected function casts(): array
@@ -40,8 +44,17 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password_reset_otp_expires_at' => 'datetime',
             'security_otp_expires_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_last_timestamp' => 'integer',
             'password' => 'hashed',
         ];
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
     }
 
     public function kost(): HasOne

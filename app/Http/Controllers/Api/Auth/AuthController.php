@@ -36,6 +36,14 @@ class AuthController extends Controller
     {
         $result = $this->authService->login($request->validated());
 
+        if (!empty($result['requires_2fa'])) {
+            return $this->successResponse([
+                'requires_2fa'       => true,
+                'two_factor_token'   => $result['two_factor_token'],
+                'expires_in_seconds' => $result['expires_in_seconds'],
+            ], 'Verifikasi 2FA diperlukan untuk melanjutkan login.');
+        }
+
         return $this->successResponse([
             'user'  => new UserResource($result['user']),
             'token' => $result['token'],

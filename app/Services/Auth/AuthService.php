@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Models\User;
 use App\Repositories\Interfaces\AuthRepositoryInterface;
 use App\Services\Contracts\Auth\AuthServiceInterface;
+use App\Services\Contracts\Auth\TwoFactorAuthServiceInterface;
 use App\Services\Contracts\FileStorageServiceInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -17,7 +18,8 @@ class AuthService implements AuthServiceInterface
 {
     public function __construct(
         protected AuthRepositoryInterface $authRepository,
-        protected FileStorageServiceInterface $fileStorage
+        protected FileStorageServiceInterface $fileStorage,
+        protected TwoFactorAuthServiceInterface $twoFactorAuth
     ) {}
 
     public function register(array $data): array
@@ -47,6 +49,10 @@ class AuthService implements AuthServiceInterface
             throw ValidationException::withMessages([
                 'email' => ['Kredensial yang diberikan tidak cocok dengan data kami.'],
             ]);
+        }
+
+        if ($user->hasTwoFactorEnabled()) {
+            return $this->twoFactorAuth->createLoginChallenge($user);
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;
