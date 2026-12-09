@@ -25,7 +25,7 @@ class TagihanDemoSeeder extends Seeder
             ['email' => 'owner@huniyuk.com'],
             [
                 'name'         => 'Bapak Bambang (Owner)',
-                'password'     => Hash::make('password123'),
+                'password'     => Hash::make('password'),
                 'phone_number' => '081234567890',
             ]
         );
@@ -36,7 +36,7 @@ class TagihanDemoSeeder extends Seeder
             ['email' => 'penghuni@huniyuk.com'],
             [
                 'name'         => 'Satriya Kumara (Penghuni)',
-                'password'     => Hash::make('password123'),
+                'password'     => Hash::make('password'),
                 'phone_number' => '081244920204',
             ]
         );

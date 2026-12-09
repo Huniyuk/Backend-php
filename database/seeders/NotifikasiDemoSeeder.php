@@ -23,7 +23,7 @@ class NotifikasiDemoSeeder extends Seeder
             ['email' => 'penghuni@huniyuk.com'],
             [
                 'name'         => 'Satriya Kumara (Penghuni)',
-                'password'     => Hash::make('password123'),
+                'password'     => Hash::make('password'),
                 'phone_number' => '081244920204',
             ]
         );

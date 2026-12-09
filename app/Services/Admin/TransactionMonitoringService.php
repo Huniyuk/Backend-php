@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Enums\MetodePembayaran;
 use App\Enums\StatusTransaksi;
 use App\Models\TransaksiPembayaran;
 use App\Services\Contracts\Admin\TransactionMonitoringServiceInterface;
@@ -89,9 +90,23 @@ class TransactionMonitoringService implements TransactionMonitoringServiceInterf
 
         if (!empty($filters['search'])) {
             $search = trim((string) $filters['search']);
-            $query->where(function (Builder $q) use ($search): void {
+            $lowerSearch = mb_strtolower($search);
+            $matchingMethods = array_values(array_map(
+                static fn (MetodePembayaran $m): string => $m->value,
+                array_filter(
+                    MetodePembayaran::cases(),
+                    static fn (MetodePembayaran $m): bool => str_contains(mb_strtolower($m->label()), $lowerSearch)
+                        || str_contains(mb_strtolower($m->value), $lowerSearch)
+                )
+            ));
+
+            $query->where(function (Builder $q) use ($search, $matchingMethods): void {
                 $q->where('order_id', 'like', "%{$search}%")
                     ->orWhere('nomor_va', 'like', "%{$search}%")
+                    ->orWhere('metode_pembayaran', 'like', "%{$search}%")
+                    ->orWhere('bank', 'like', "%{$search}%")
+                    ->orWhere('tipe_pembayaran', 'like', "%{$search}%")
+                    ->when($matchingMethods !== [], fn (Builder $mq) => $mq->orWhereIn('metode_pembayaran', $matchingMethods))
                     ->orWhereHas('tagihan', function (Builder $tq) use ($search): void {
                         $tq->where('nomor_tagihan', 'like', "%{$search}%")
                             ->orWhere('nomor_invoice', 'like', "%{$search}%")

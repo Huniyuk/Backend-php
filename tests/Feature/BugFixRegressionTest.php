@@ -307,4 +307,64 @@ class BugFixRegressionTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('message', 'Maaf, kamar kost ini sudah penuh dan tidak dapat disewa.');
     }
+
+    public function test_cors_headers_are_present_for_localhost_vite_origin_including_404_responses(): void
+    {
+        Role::firstOrCreate(['name' => RoleName::ADMIN->value, 'guard_name' => 'web']);
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::ADMIN);
+
+        $this->withHeaders([
+            'Origin'                        => 'http://localhost:5173',
+            'Access-Control-Request-Method' => 'GET',
+        ])->options('/api/admin/view-all')
+            ->assertHeader('Access-Control-Allow-Origin');
+
+        $this->actingAs($admin, 'sanctum')
+            ->withHeaders(['Origin' => 'http://localhost:5173'])
+            ->getJson('/api/admin/view-all')
+            ->assertStatus(200)
+            ->assertHeader('Access-Control-Allow-Origin');
+
+        $this->withHeaders(['Origin' => 'http://localhost:5173'])
+            ->getJson('/api/view-kost-details-full/999999')
+            ->assertStatus(404)
+            ->assertHeader('Access-Control-Allow-Origin');
+    }
+
+    public function test_invalid_kost_id_returns_404_json_instead_of_server_error(): void
+    {
+        $this->getJson('/api/view-kost/999999')
+            ->assertStatus(404)
+            ->assertJsonPath('success', false);
+
+        $this->getJson('/api/view-kost-details/999999')
+            ->assertStatus(404)
+            ->assertJsonPath('success', false);
+
+        $this->getJson('/api/view-kost-details-full/999999')
+            ->assertStatus(404)
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_tenant_without_active_kost_cannot_access_or_create_damage_reports(): void
+    {
+        Role::firstOrCreate(['name' => RoleName::PENGHUNI_KOS->value, 'guard_name' => 'web']);
+        $tenant = User::factory()->create();
+        $tenant->assignRole(RoleName::PENGHUNI_KOS);
+
+        $this->actingAs($tenant, 'sanctum')
+            ->getJson('/api/tenant/damage-reports')
+            ->assertStatus(403)
+            ->assertJsonPath('success', false);
+
+        $this->actingAs($tenant, 'sanctum')
+            ->postJson('/api/tenant/damage-reports', [
+                'judul'     => 'Kran Bocor',
+                'deskripsi' => 'Kran kamar mandi bocor sejak kemarin pagi.',
+                'kategori'  => 'air',
+            ])
+            ->assertStatus(403)
+            ->assertJsonPath('success', false);
+    }
 }
