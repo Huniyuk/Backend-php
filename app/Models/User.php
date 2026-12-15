@@ -26,6 +26,7 @@ class User extends Authenticatable
         'email',
         'google_id',
         'phone_number',
+        'alamat_domisili',
         'avatar',
         'password',
         'password_reset_otp',

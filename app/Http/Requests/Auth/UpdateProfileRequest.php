@@ -59,8 +59,9 @@ class UpdateProfileRequest extends FormRequest
         $rules = [
             'name'          => ['sometimes', 'required', 'string', 'max:255'],
             'email'         => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->user()?->id)],
-            'phone_number'  => ['nullable', 'string', 'max:25'],
-            'remove_avatar' => ['nullable', 'boolean'],
+            'phone_number'    => ['nullable', 'string', 'max:25'],
+            'alamat_domisili' => ['nullable', 'string', 'max:500'],
+            'remove_avatar'   => ['nullable', 'boolean'],
             'hapus_avatar'  => ['nullable', 'boolean'],
             'avatar'        => $isBase64Image
                 ? ['nullable', 'string', 'regex:/^data:image\/(jpeg|jpg|png|webp);base64,/i']
@@ -86,7 +87,8 @@ class UpdateProfileRequest extends FormRequest
             'avatar.mimes'   => 'Format gambar yang diperbolehkan: jpeg, png, jpg, webp.',
             'avatar.max'     => 'Ukuran foto profil maksimal 2MB.',
             'avatar.regex'   => 'Format gambar base64 harus berupa jpeg, png, jpg, atau webp.',
-            'nama_kos.max'   => 'Nama kos maksimal 255 karakter.',
+            'nama_kos.max'        => 'Nama kos maksimal 255 karakter.',
+            'alamat_domisili.max' => 'Alamat domisili maksimal 500 karakter.',
         ];
     }
 

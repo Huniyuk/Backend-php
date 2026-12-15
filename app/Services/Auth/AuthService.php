@@ -75,7 +75,14 @@ class AuthService implements AuthServiceInterface
             'password' => $data['password'],
         ]);
 
-        $this->authRepository->revokeAllTokens($user);
+        // Cabut token lain, tetapi biarkan sesi perangkat ini tetap masuk.
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken && method_exists($currentToken, 'getKey')) {
+            $user->tokens()->whereKeyNot($currentToken->getKey())->delete();
+        } else {
+            $this->authRepository->revokeAllTokens($user);
+        }
+
         Cache::forget('otp_verified_user_' . $user->id);
     }
 
@@ -183,7 +190,7 @@ class AuthService implements AuthServiceInterface
         }
         unset($data['nama_kos']);
 
-        $updateFields = array_intersect_key($data, array_flip(['name', 'email', 'phone_number', 'avatar']));
+        $updateFields = array_intersect_key($data, array_flip(['name', 'email', 'phone_number', 'alamat_domisili', 'avatar']));
         if (!empty($updateFields)) {
             $this->authRepository->update($user, $updateFields);
         }
