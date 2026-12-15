@@ -69,7 +69,7 @@ class AuthController extends Controller
     {
         $this->authService->changePassword($request->user(), $request->validated());
 
-        return $this->successResponse(null, 'Password berhasil diubah. Silakan login ulang.', 200, [], false);
+        return $this->successResponse(null, 'Kata sandi berhasil diubah.', 200, [], false);
     }
 
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
