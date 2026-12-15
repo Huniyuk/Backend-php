@@ -124,6 +124,19 @@ class FileStorageService implements FileStorageServiceInterface
                 continue;
             }
 
+            // Semua foto yang diunggah pengguna disimpan sebagai WebP agar ringan.
+            $mime = (string) $file->getMimeType();
+            if (str_starts_with($mime, 'image/') && extension_loaded('gd') && function_exists('imagewebp')) {
+                $path = $this->storeImageAsWebp($file, $directory, 1920, 82, $disk);
+                $stored[] = [
+                    'file_path' => $path,
+                    'file_name' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.webp',
+                    'file_type' => 'image/webp',
+                    'file_size' => (int) Storage::disk($disk)->size($path),
+                ];
+                continue;
+            }
+
             $path = $this->store($file, $directory, $disk);
             $stored[] = [
                 'file_path' => $path,

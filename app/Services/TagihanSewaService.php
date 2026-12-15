@@ -88,7 +88,47 @@ class TagihanSewaService implements TagihanSewaServiceInterface
 
     public function cekStatusPembayaran(string $id, User $user): TagihanSewa
     {
-        return $this->getDetailTagihan($id, $user);
+        $tagihan = $this->getDetailTagihan($id, $user);
+
+        return $this->sinkronkanStatusPembayaran($tagihan);
+    }
+
+    /**
+     * Bila notifikasi webhook Midtrans tidak sampai (mis. backend lokal di
+     * balik ngrok yang berubah), status transaksi disamakan langsung dengan
+     * gateway saat pengguna menekan "Cek Status Bayar".
+     */
+    private function sinkronkanStatusPembayaran(TagihanSewa $tagihan): TagihanSewa
+    {
+        $statusPending = [
+            StatusTagihan::SEDANG_DIPROSES->value,
+            StatusTagihan::MENUNGGU_PEMBAYARAN->value,
+        ];
+        if (!in_array($tagihan->status, $statusPending, true)) {
+            return $tagihan;
+        }
+
+        $transaksi = $tagihan->transaksiTerbaru;
+        if (!$transaksi || empty($transaksi->order_id)) {
+            return $tagihan;
+        }
+        if ($transaksi->status_transaksi !== StatusTransaksi::PENDING->value) {
+            return $tagihan;
+        }
+
+        $payload = $this->paymentGateway->getTransactionStatus($transaksi->order_id);
+        if (!$payload) {
+            return $tagihan;
+        }
+
+        $transactionStatus = (string) ($payload['transaction_status'] ?? '');
+        if (!in_array($transactionStatus, ['settlement', 'capture', 'expire', 'cancel', 'deny'], true)) {
+            return $tagihan;
+        }
+
+        $this->webhookService->handle($payload);
+
+        return $tagihan->fresh(['kost', 'kamar', 'user', 'transaksiTerbaru']) ?? $tagihan;
     }
 
     public function getRiwayat(User $user, array $filters = [], int $perPage = 10): array
