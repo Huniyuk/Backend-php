@@ -270,9 +270,11 @@ class KostRepository extends BaseRepository implements KostRepositoryInterface
 
     public function hasActiveRentByUser(string $userId): bool
     {
+        // Pengajuan yang masih pending tidak mengunci penyewa; hanya sewa
+        // yang sudah disetujui pemilik kos yang dianggap aktif.
         return KostUser::query()
             ->where('user_id', $userId)
-            ->whereIn('status', ['pending', 'disetujui'])
+            ->where('status', 'disetujui')
             ->exists();
     }
 

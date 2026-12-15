@@ -33,7 +33,16 @@ class ReservasiService implements ReservasiServiceInterface
     public function ajukanSewa(User $tenant, string $kostId, array $data): KostUser
     {
         if ($this->kostRepository->hasActiveRentByUser($tenant->id)) {
-            throw new UnprocessableEntityHttpException('Gagal menyewa kost, karena Anda sudah memiliki pengajuan atau sewa aktif.');
+            throw new UnprocessableEntityHttpException('Gagal menyewa kost, karena Anda sudah memiliki sewa aktif.');
+        }
+
+        $sudahAjukan = KostUser::query()
+            ->where('user_id', $tenant->id)
+            ->where('kost_id', $kostId)
+            ->where('status', 'pending')
+            ->exists();
+        if ($sudahAjukan) {
+            throw new UnprocessableEntityHttpException('Anda sudah memiliki pengajuan sewa yang menunggu di kos ini.');
         }
 
         /** @var Kost $kost */
@@ -108,6 +117,19 @@ class ReservasiService implements ReservasiServiceInterface
             $statusLama = strtolower((string) $locked->status);
             $kamarLamaId = $locked->kamar_id;
 
+            if ($statusBaru === 'disetujui' && $statusLama !== 'disetujui') {
+                $sudahAdaSewaAktif = KostUser::query()
+                    ->where('user_id', $locked->user_id)
+                    ->where('status', 'disetujui')
+                    ->whereKeyNot($locked->id)
+                    ->exists();
+                if ($sudahAdaSewaAktif) {
+                    throw new UnprocessableEntityHttpException(
+                        'Penyewa sudah memiliki sewa aktif di kos lain. Pengajuan ini tidak dapat disetujui.'
+                    );
+                }
+            }
+
             $payload = [
                 'status'           => $statusBaru,
                 'alasan_penolakan' => $statusBaru === 'ditolak'
@@ -172,7 +194,32 @@ class ReservasiService implements ReservasiServiceInterface
 
         $this->kirimNotifStatusReservasiKeTenant($actor, $updated, $statusBaru);
 
+        if ($statusBaru === 'disetujui') {
+            $this->tolakPengajuanLain($actor, $updated);
+        }
+
         return $updated;
+    }
+
+    /**
+     * Saat satu pengajuan disetujui, pengajuan pending lain milik penyewa
+     * otomatis ditolak agar tidak ada dua sewa aktif.
+     */
+    private function tolakPengajuanLain(User $actor, KostUser $approved): void
+    {
+        $others = KostUser::query()
+            ->where('user_id', $approved->user_id)
+            ->whereKeyNot($approved->id)
+            ->where('status', 'pending')
+            ->get();
+
+        foreach ($others as $other) {
+            $rejected = $this->kostRepository->updateRentRecord($other, [
+                'status'           => 'ditolak',
+                'alasan_penolakan' => 'Dibatalkan otomatis karena penyewa telah diterima di kos lain.',
+            ]);
+            $this->kirimNotifStatusReservasiKeTenant($actor, $rejected, 'ditolak');
+        }
     }
 
     public function lihatReservasiOwner(User $owner, array $filters = [], int $perPage = 15): LengthAwarePaginator
