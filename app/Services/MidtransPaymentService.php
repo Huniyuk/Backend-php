@@ -130,6 +130,43 @@ class MidtransPaymentService implements PaymentGatewayServiceInterface
         ];
     }
 
+    public function getTransactionStatus(string $orderId): ?array
+    {
+        $orderId = trim($orderId);
+        if (!$this->isConfigured() || $orderId === '') {
+            return null;
+        }
+
+        $response = Http::withBasicAuth($this->serverKey, '')
+            ->acceptJson()
+            ->timeout(10)
+            ->get($this->baseUrl . '/' . rawurlencode($orderId) . '/status');
+
+        $json = $response->json();
+        if ($response->failed() || !is_array($json) || !isset($json['transaction_status'])) {
+            Log::warning('Midtrans status check failed', [
+                'order_id'       => $orderId,
+                'http_status'    => $response->status(),
+                'status_message' => is_array($json) ? ($json['status_message'] ?? null) : null,
+            ]);
+
+            return null;
+        }
+
+        // Lengkapi signature_key agar payload hasil pengecekan status bisa
+        // diproses oleh PembayaranWebhookService yang sama dengan notifikasi.
+        $json['order_id'] = $json['order_id'] ?? $orderId;
+        $json['signature_key'] = hash(
+            'sha512',
+            (string) $json['order_id']
+            . (string) ($json['status_code'] ?? '')
+            . (string) ($json['gross_amount'] ?? '')
+            . $this->serverKey
+        );
+
+        return $json;
+    }
+
     public function verifyWebhookSignature(array $payload): bool
     {
         if (!$this->isConfigured()) {

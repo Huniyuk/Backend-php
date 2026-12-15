@@ -23,5 +23,14 @@ interface PaymentGatewayServiceInterface
 
     public function verifyWebhookSignature(array $payload): bool;
 
+    /**
+     * Mengecek status transaksi langsung ke gateway (mis. Midtrans).
+     * Hasilnya memakai bentuk payload notifikasi webhook agar dapat
+     * diproses oleh service yang sama.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getTransactionStatus(string $orderId): ?array;
+
     public function isConfigured(): bool;
 }
