@@ -31,6 +31,8 @@ class TagihanSewa extends Model
         'biaya_kebersihan_keamanan',
         'diskon',
         'total_tagihan',
+        'platform_fee',
+        'owner_net_amount',
         'status',
         'tanggal_bayar',
         'auto_debit',
@@ -54,6 +56,8 @@ class TagihanSewa extends Model
             'biaya_kebersihan_keamanan' => 'integer',
             'diskon'                   => 'integer',
             'total_tagihan'            => 'integer',
+            'platform_fee'             => 'integer',
+            'owner_net_amount'         => 'integer',
             'auto_debit'               => 'boolean',
         ];
     }

@@ -53,6 +53,7 @@ use App\Services\Contracts\ReservasiServiceInterface;
 use App\Services\Contracts\TagihanSewaServiceInterface;
 use App\Services\Contracts\TenantDashboardServiceInterface;
 use App\Services\Contracts\UlasanServiceInterface;
+use App\Services\Contracts\WalletLedgerServiceInterface;
 use App\Services\Contracts\WhatsAppNotificationServiceInterface;
 use App\Services\FasilitasService;
 use App\Services\FileStorageService;
@@ -69,6 +70,7 @@ use App\Services\ReservasiService;
 use App\Services\TagihanSewaService;
 use App\Services\TenantDashboardService;
 use App\Services\UlasanService;
+use App\Services\WalletLedgerService;
 use App\Services\WhatsAppNotificationService;
 use Illuminate\Support\ServiceProvider;
 
@@ -110,6 +112,7 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(TagihanSewaServiceInterface::class, TagihanSewaService::class);
         $this->app->bind(TenantDashboardServiceInterface::class, TenantDashboardService::class);
         $this->app->bind(OwnerDashboardServiceInterface::class, OwnerDashboardService::class);
+        $this->app->bind(WalletLedgerServiceInterface::class, WalletLedgerService::class);
         $this->app->bind(NotifikasiServiceInterface::class, NotifikasiService::class);
         $this->app->bind(WhatsAppNotificationServiceInterface::class, WhatsAppNotificationService::class);
         $this->app->bind(ContactServiceInterface::class, ContactService::class);

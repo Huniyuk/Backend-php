@@ -46,6 +46,8 @@ return [
                 ? 'https://app.midtrans.com/snap/snap.js'
                 : 'https://app.sandbox.midtrans.com/snap/snap.js'
         ),
+        'platform_fee_percent' => (float) env('PLATFORM_FEE_PERCENT', 5),
+        'platform_fee_flat'    => (int) env('PLATFORM_FEE_FLAT', 0),
     ],
 
     'google' => [
