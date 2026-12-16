@@ -48,18 +48,26 @@ class GoogleAuthService implements GoogleAuthServiceInterface
             }
         }
 
+        $googleRedirectUri = $validatedMobileUri !== null && filled(config('app.url'))
+            ? rtrim((string) config('app.url'), '/') . '/api/auth/google/callback'
+            : (string) config('services.google.redirect_uri');
+
         $state = $validatedMobileUri !== null
             ? 'mob_' . Str::random(60)
             : Str::random(64);
         Cache::put(
             self::STATE_PREFIX . hash('sha256', $state),
-            ['valid' => true, 'redirect_uri' => $validatedMobileUri],
+            [
+                'valid'               => true,
+                'redirect_uri'        => $validatedMobileUri,
+                'google_redirect_uri' => $googleRedirectUri,
+            ],
             now()->addMinutes(10)
         );
 
         return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
             'client_id'     => config('services.google.client_id'),
-            'redirect_uri'  => config('services.google.redirect_uri'),
+            'redirect_uri'  => $googleRedirectUri,
             'response_type' => 'code',
             'scope'         => 'openid email profile',
             'state'         => $state,
@@ -96,7 +104,11 @@ class GoogleAuthService implements GoogleAuthServiceInterface
             ]);
         }
 
-        $accessToken = $this->exchangeGoogleCode($code);
+        $googleRedirectUri = is_array($stateData) && !empty($stateData['google_redirect_uri']) && is_string($stateData['google_redirect_uri'])
+            ? $stateData['google_redirect_uri']
+            : (string) config('services.google.redirect_uri');
+
+        $accessToken = $this->exchangeGoogleCode($code, $googleRedirectUri);
         $profile = $this->fetchGoogleProfile($accessToken);
 
         $email = trim((string) ($profile['email'] ?? ''));
@@ -155,7 +167,7 @@ class GoogleAuthService implements GoogleAuthServiceInterface
         );
     }
 
-    private function exchangeGoogleCode(string $code): string
+    private function exchangeGoogleCode(string $code, ?string $redirectUri = null): string
     {
         $response = Http::asForm()
             ->acceptJson()
@@ -164,7 +176,7 @@ class GoogleAuthService implements GoogleAuthServiceInterface
                 'code'          => $code,
                 'client_id'     => config('services.google.client_id'),
                 'client_secret' => config('services.google.client_secret'),
-                'redirect_uri'  => config('services.google.redirect_uri'),
+                'redirect_uri'  => $redirectUri ?: config('services.google.redirect_uri'),
                 'grant_type'    => 'authorization_code',
             ]);
 
