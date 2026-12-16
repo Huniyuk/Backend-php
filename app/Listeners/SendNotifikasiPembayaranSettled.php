@@ -6,9 +6,19 @@ use App\Enums\KategoriNotifikasi;
 use App\Enums\TipeBadgeNotifikasi;
 use App\Events\TagihanPembayaranSettled;
 use App\Services\Contracts\NotifikasiServiceInterface;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Queue\InteractsWithQueue;
 
-class SendNotifikasiPembayaranSettled
+class SendNotifikasiPembayaranSettled implements ShouldQueue
 {
+    use InteractsWithQueue;
+
+    public bool $afterCommit = true;
+
+    public int $tries = 3;
+
+    public int $backoff = 10;
+
     public function __construct(
         private readonly NotifikasiServiceInterface $notifikasiService
     ) {}

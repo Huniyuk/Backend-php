@@ -10,6 +10,7 @@ use App\Models\TagihanSewa;
 use App\Repositories\Interfaces\TagihanSewaRepositoryInterface;
 use App\Services\Contracts\PaymentGatewayServiceInterface;
 use App\Services\Contracts\PembayaranWebhookServiceInterface;
+use App\Services\Contracts\WalletLedgerServiceInterface;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -17,7 +18,8 @@ class PembayaranWebhookService implements PembayaranWebhookServiceInterface
 {
     public function __construct(
         protected TagihanSewaRepositoryInterface $tagihanRepository,
-        protected ?PaymentGatewayServiceInterface $paymentGateway = null
+        protected ?PaymentGatewayServiceInterface $paymentGateway = null,
+        protected ?WalletLedgerServiceInterface $walletLedger = null
     ) {}
 
     public function handle(array $payload): array
@@ -56,8 +58,11 @@ class PembayaranWebhookService implements PembayaranWebhookServiceInterface
                 ];
             }
 
-            /** @var TagihanSewa $tagihan */
-            $tagihan = $transaksi->tagihan;
+            /** @var TagihanSewa|null $tagihan */
+            $tagihan = $this->tagihanRepository->findForUpdate($transaksi->tagihan_id, ['kost', 'user']);
+            if (!$tagihan) {
+                $tagihan = $transaksi->tagihan;
+            }
 
             if ($isSettled) {
                 return $this->processSettlement($transaksi->id, $tagihan, $payload);
@@ -68,6 +73,14 @@ class PembayaranWebhookService implements PembayaranWebhookServiceInterface
             }
 
             if ($isCancelled) {
+                if ($tagihan->status === StatusTagihan::LUNAS->value) {
+                    return [
+                        'status'        => 'already_paid',
+                        'message'       => 'Tagihan sudah lunas, notifikasi pembatalan diabaikan.',
+                        'nomor_invoice' => $tagihan->nomor_invoice,
+                    ];
+                }
+
                 $this->tagihanRepository->updateTransaksi($transaksi->id, [
                     'status_transaksi' => StatusTransaksi::CANCEL->value,
                     'payload_gateway'  => $payload,
@@ -88,6 +101,16 @@ class PembayaranWebhookService implements PembayaranWebhookServiceInterface
 
     private function processSettlement(string $transaksiId, TagihanSewa $tagihan, array $payload): array
     {
+        // Idempotency guard: jangan proses ulang atau credit saldo owner dua kali
+        // jika Midtrans mengirim webhook settlement secara berulang/bersamaan.
+        if ($tagihan->status === StatusTagihan::LUNAS->value) {
+            return [
+                'status'        => 'already_paid',
+                'message'       => 'Pembayaran sudah pernah dikonfirmasi (idempotent).',
+                'nomor_invoice' => $tagihan->nomor_invoice,
+            ];
+        }
+
         $this->tagihanRepository->updateTransaksi($transaksiId, [
             'status_transaksi' => StatusTransaksi::SETTLEMENT->value,
             'waktu_pembayaran' => now(),
@@ -103,6 +126,9 @@ class PembayaranWebhookService implements PembayaranWebhookServiceInterface
             'tanggal_bayar' => now(),
         ]);
 
+        $ledger = $this->walletLedger ?? app(WalletLedgerServiceInterface::class);
+        $ledger->creditFromTagihan($updatedTagihan);
+
         TagihanPembayaranSettled::dispatch($updatedTagihan, $nomorInvoice);
 
         return [
@@ -114,6 +140,15 @@ class PembayaranWebhookService implements PembayaranWebhookServiceInterface
 
     private function processExpiration(string $transaksiId, TagihanSewa $tagihan, array $payload): array
     {
+        // Jangan timpa tagihan yang sudah LUNAS dengan status kadaluarsa.
+        if ($tagihan->status === StatusTagihan::LUNAS->value) {
+            return [
+                'status'        => 'already_paid',
+                'message'       => 'Tagihan sudah lunas, notifikasi kadaluarsa diabaikan.',
+                'nomor_invoice' => $tagihan->nomor_invoice,
+            ];
+        }
+
         $this->tagihanRepository->updateTransaksi($transaksiId, [
             'status_transaksi' => StatusTransaksi::EXPIRE->value,
             'payload_gateway'  => $payload,

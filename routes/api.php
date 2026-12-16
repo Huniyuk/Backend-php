@@ -2,6 +2,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Api\Admin\TransactionMonitoringController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Auth\AuthController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Api\Kos\KostController;
 use App\Http\Controllers\Api\Notification\NotifikasiController;
 use App\Http\Controllers\Api\Owner\DashboardController as OwnerDashboardController;
 use App\Http\Controllers\Api\Owner\PenghuniController;
+use App\Http\Controllers\Api\Owner\WalletController as OwnerWalletController;
 use App\Http\Controllers\Api\Review\UlasanController;
 use App\Http\Controllers\Api\Tenant\DashboardController as TenantDashboardController;
 use App\Http\Controllers\Api\Ticket\LaporanKerusakanController;
@@ -101,6 +103,14 @@ $registerApiRoutes = static function (): void {
                 Route::get('/summary', [TransactionMonitoringController::class, 'summary']);
                 Route::get('/', [TransactionMonitoringController::class, 'index']);
                 Route::get('/{id}', [TransactionMonitoringController::class, 'show']);
+            });
+
+            // Payouts & Platform Revenue
+            Route::get('/revenue', [AdminPayoutController::class, 'revenue']);
+            Route::prefix('payouts')->group(function () {
+                Route::get('/', [AdminPayoutController::class, 'index']);
+                Route::patch('/{id}/complete', [AdminPayoutController::class, 'complete']);
+                Route::patch('/{id}/reject', [AdminPayoutController::class, 'reject']);
             });
 
             // Kost Management
@@ -193,6 +203,13 @@ $registerApiRoutes = static function (): void {
 
             // Dashboard
             Route::get('/dashboard', [OwnerDashboardController::class, 'summary']);
+            Route::get('/stats', [OwnerDashboardController::class, 'stats']);
+
+            // Wallet, Mutations & Payouts
+            Route::get('/wallet', [OwnerWalletController::class, 'show']);
+            Route::get('/mutations', [OwnerWalletController::class, 'mutations']);
+            Route::get('/payouts', [OwnerWalletController::class, 'payouts']);
+            Route::post('/payouts', [OwnerWalletController::class, 'storePayout']);
 
             // Reservation Management
             Route::patch('/update_status/{id}', [KostController::class, 'updateRent']);
