@@ -63,7 +63,7 @@ class NotifikasiService implements NotifikasiServiceInterface
             throw new NotFoundHttpException('Notifikasi tidak ditemukan atau Anda tidak memiliki akses.');
         }
 
-        if (is_null($notifikasi->dibaca_pada)) {
+        if (is_null($notifikasi->dibaca_pada) && $notifikasi->user_id === $user->id) {
             $this->notifikasiRepo->markAsRead($id, $user);
             $notifikasi->refresh();
         }
@@ -75,7 +75,7 @@ class NotifikasiService implements NotifikasiServiceInterface
     {
         $notifikasi = $this->notifikasiRepo->findByIdForUser($id, $user);
 
-        if (!$notifikasi) {
+        if (!$notifikasi || $notifikasi->user_id !== $user->id) {
             throw new NotFoundHttpException('Notifikasi tidak ditemukan.');
         }
 
@@ -91,7 +91,7 @@ class NotifikasiService implements NotifikasiServiceInterface
     {
         $notifikasi = $this->notifikasiRepo->findByIdForUser($id, $user);
 
-        if (!$notifikasi) {
+        if (!$notifikasi || $notifikasi->user_id !== $user->id) {
             throw new NotFoundHttpException('Notifikasi tidak ditemukan.');
         }
 
