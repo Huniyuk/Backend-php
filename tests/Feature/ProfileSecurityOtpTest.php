@@ -292,17 +292,53 @@ class ProfileSecurityOtpTest extends TestCase
         Cache::put('otp_verified_user_' . $user->id, true, now()->addMinutes(15));
 
         $response = $this->actingAs($user, 'sanctum')->putJson('/api/auth/change-password', [
+            'current_password'      => 'oldpassword123',
             'password'              => 'newpassword123',
             'password_confirmation' => 'newpassword123',
         ]);
 
         $response->assertStatus(200)
             ->assertJson([
-                'message' => 'Password berhasil diubah. Silakan login ulang.',
+                'message' => 'Kata sandi berhasil diubah.',
             ]);
 
         $user->refresh();
         $this->assertTrue(Hash::check('newpassword123', $user->password));
         $this->assertFalse(Cache::has('otp_verified_user_' . $user->id));
+    }
+
+    public function test_change_password_rejects_wrong_current_password(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('oldpassword123'),
+        ]);
+
+        Cache::put('otp_verified_user_' . $user->id, true, now()->addMinutes(15));
+
+        $this->actingAs($user, 'sanctum')->putJson('/api/auth/change-password', [
+            'current_password'      => 'salah-total',
+            'password'              => 'newpassword123',
+            'password_confirmation' => 'newpassword123',
+        ])->assertStatus(422)->assertJsonValidationErrors('current_password');
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('oldpassword123', $user->password));
+    }
+
+    public function test_change_password_requires_current_password(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('oldpassword123'),
+        ]);
+
+        Cache::put('otp_verified_user_' . $user->id, true, now()->addMinutes(15));
+
+        $this->actingAs($user, 'sanctum')->putJson('/api/auth/change-password', [
+            'password'              => 'newpassword123',
+            'password_confirmation' => 'newpassword123',
+        ])->assertStatus(422)->assertJsonValidationErrors('current_password');
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('oldpassword123', $user->password));
     }
 }

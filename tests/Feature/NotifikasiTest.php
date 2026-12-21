@@ -897,4 +897,65 @@ class NotifikasiTest extends TestCase
             ->assertJsonPath('counts_by_category.laporan_keluhan', 1)
             ->assertJsonPath('counts_by_category.promo_komunitas', 0);
     }
+
+    public function test_admin_cannot_modify_other_users_notification(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::ADMIN);
+
+        $notif = Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+            'label_badge' => 'JATUH TEMPO',
+            'judul'       => 'Milik Penghuni',
+            'pesan'       => 'Tidak boleh diubah admin lain.',
+        ]);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/admin/notifications/{$notif->id}/mark-as-read")
+            ->assertStatus(404);
+
+        $this->assertDatabaseHas('notifikasi', [
+            'id'          => $notif->id,
+            'dibaca_pada' => null,
+        ]);
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/admin/notifications/{$notif->id}")
+            ->assertStatus(404);
+
+        $this->assertDatabaseHas('notifikasi', ['id' => $notif->id]);
+    }
+
+    public function test_admin_mark_all_read_only_affects_own_notifications(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::ADMIN);
+
+        $ownNotif = Notifikasi::create([
+            'user_id'     => $admin->id,
+            'kategori'    => KategoriNotifikasi::VERIFIKASI->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::VERIFIKASI_LISTING->value,
+            'label_badge' => 'VERIFIKASI KOST',
+            'judul'       => 'Milik Admin',
+            'pesan'       => 'Boleh ditandai dibaca.',
+        ]);
+
+        $otherNotif = Notifikasi::create([
+            'user_id'     => $this->penghuni->id,
+            'kategori'    => KategoriNotifikasi::TAGIHAN_PEMBAYARAN->value,
+            'tipe_badge'  => TipeBadgeNotifikasi::JATUH_TEMPO->value,
+            'label_badge' => 'JATUH TEMPO',
+            'judul'       => 'Milik Penghuni',
+            'pesan'       => 'Tidak boleh ditandai admin lain.',
+        ]);
+
+        $this->actingAs($admin)
+            ->patchJson('/api/admin/notifications/mark-all-read')
+            ->assertStatus(200);
+
+        $this->assertNotNull($ownNotif->fresh()->dibaca_pada);
+        $this->assertNull($otherNotif->fresh()->dibaca_pada);
+    }
 }

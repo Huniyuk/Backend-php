@@ -14,16 +14,20 @@ class ChangePasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'current_password' => ['required', 'string', 'current_password:sanctum'],
+            'password'         => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'password.required'  => 'Password baru wajib diisi.',
-            'password.min'       => 'Password baru minimal harus 8 karakter.',
-            'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+            'current_password.required'     => 'Kata sandi saat ini wajib diisi.',
+            'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
+            'password.required'             => 'Password baru wajib diisi.',
+            'password.min'                  => 'Password baru minimal harus 8 karakter.',
+            'password.confirmed'            => 'Konfirmasi password baru tidak cocok.',
+            'password.different'            => 'Password baru harus berbeda dari kata sandi saat ini.',
         ];
     }
 }

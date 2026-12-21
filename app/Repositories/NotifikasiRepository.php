@@ -170,9 +170,22 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
         return $query->first();
     }
 
+    /**
+     * Cari notifikasi yang benar-benar milik user (tanpa bypass admin).
+     * Dipakai untuk aksi mutasi agar admin tidak dapat mengubah notifikasi user lain.
+     */
+    protected function findOwnedByUser(string $id, User $user): ?Notifikasi
+    {
+        return $this->model->newQuery()
+            ->with(['user', 'user.roles'])
+            ->where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+    }
+
     public function markAsRead(string $id, User $user): bool
     {
-        $notif = $this->findByIdForUser($id, $user);
+        $notif = $this->findOwnedByUser($id, $user);
         if (!$notif) {
             return false;
         }
@@ -186,11 +199,9 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
 
     public function markAllAsRead(User $user, ?string $kategori = null): int
     {
-        $query = $this->model->newQuery()->whereNull('dibaca_pada');
-
-        if (!$this->isAdmin($user)) {
-            $query->where('user_id', $user->id);
-        }
+        $query = $this->model->newQuery()
+            ->where('user_id', $user->id)
+            ->whereNull('dibaca_pada');
 
         if (!empty($kategori) && $kategori !== KategoriNotifikasi::SEMUA->value) {
             $this->applyCategoryFilter($query, $kategori);
@@ -240,7 +251,7 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
 
     public function deleteForUser(string $id, User $user): bool
     {
-        $notif = $this->findByIdForUser($id, $user);
+        $notif = $this->findOwnedByUser($id, $user);
         if (!$notif) {
             return false;
         }

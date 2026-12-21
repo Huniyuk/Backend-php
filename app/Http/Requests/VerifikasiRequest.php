@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class VerifikasiRequest extends FormRequest
 {
@@ -23,11 +24,7 @@ class VerifikasiRequest extends FormRequest
     public function rules(): array
     {
         return [
-
-
-            'status' => 'required'
-
-            //
+            'status' => ['required', Rule::in(['pending', 'terverifikasi', 'perlu_revisi', 'ditolak'])],
         ];
     }
 }

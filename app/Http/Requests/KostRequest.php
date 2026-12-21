@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Support\PublicStorageUrl;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class KostRequest extends FormRequest
 {
@@ -41,7 +42,7 @@ class KostRequest extends FormRequest
             'diskon_nominal' => 'nullable|integer|min:0',
             'kapasitas_per_kamar' => 'nullable|integer|min:1|max:10',
             'deskripsi' => 'nullable|string',
-            'status_verifikasi' => 'nullable|string',
+            'status_verifikasi' => ['nullable', Rule::in(['pending', 'terverifikasi', 'perlu_revisi', 'ditolak'])],
             'catatan_admin' => 'nullable|string',
             'foto_kost' => [
                 'nullable',

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Kos;
 
+use App\Enums\RoleName;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FilterKostRequest;
 use App\Http\Requests\KostRequest;
@@ -17,6 +18,7 @@ use App\Services\Contracts\KostServiceInterface;
 use App\Services\Contracts\ReservasiServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class KostController extends Controller
 {
@@ -90,6 +92,17 @@ class KostController extends Controller
         $data = $request->validated();
         if (!empty($id)) {
             $data['kost_id'] = $id;
+        }
+
+        if (empty($data['kost_id'])) {
+            throw ValidationException::withMessages([
+                'kost_id' => 'ID kost wajib disertakan.',
+            ]);
+        }
+
+        // Hanya admin yang boleh mengubah status verifikasi dan catatan admin.
+        if (! $request->user()->hasRole(RoleName::ADMIN->value)) {
+            unset($data['status_verifikasi'], $data['catatan_admin']);
         }
 
         $kost = $this->kostService->ubahKost(

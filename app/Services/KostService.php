@@ -15,6 +15,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class KostService implements KostServiceInterface
@@ -127,6 +128,12 @@ class KostService implements KostServiceInterface
         $kost = $this->kostRepository->findOrFail($id, ['media']);
 
         Gate::forUser($user)->authorize('delete', $kost);
+
+        if ($kost->tagihanSewas()->exists()) {
+            throw ValidationException::withMessages([
+                'kost' => ['Kost memiliki riwayat tagihan sehingga tidak dapat dihapus.'],
+            ]);
+        }
 
         foreach ($kost->media as $media) {
             $this->fileStorage->delete($media->file_path);
