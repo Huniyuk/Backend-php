@@ -7,6 +7,7 @@ use App\Models\Informasi;
 use App\Models\Kategori;
 use App\Models\Kost;
 use App\Models\Role;
+use App\Models\TagihanSewa;
 use App\Models\Ulasan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -217,9 +218,12 @@ class KostManagementTest extends TestCase
                 'message' => 'Data kost berhasil dihapus.',
             ]);
 
-        $this->assertDatabaseMissing('kosts', [
+        $this->assertSoftDeleted('kosts', [
             'kost_id' => $kost->kost_id,
         ]);
+
+        $this->getJson("/api/view-kost-details/{$kost->kost_id}")
+            ->assertStatus(404);
     }
 
     public function test_admin_can_view_all_kosts(): void
@@ -309,7 +313,7 @@ class KostManagementTest extends TestCase
                 'message' => 'Data kost berhasil dihapus.',
             ]);
 
-        $this->assertDatabaseMissing('kosts', [
+        $this->assertSoftDeleted('kosts', [
             'kost_id' => $kost->kost_id,
         ]);
     }
@@ -425,6 +429,40 @@ class KostManagementTest extends TestCase
         $this->actingAs($this->penghuni, 'sanctum')
             ->deleteJson("/api/tenant/delete-reviews/{$ulasanId}")
             ->assertStatus(200);
+    }
+
+    public function test_tenant_cannot_edit_or_delete_review_after_five_minutes(): void
+    {
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Review Kedaluwarsa',
+            'jumlah_kamar' => 5,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $this->owner->id,
+        ]);
+
+        $createRes = $this->actingAs($this->penghuni, 'sanctum')
+            ->postJson('/api/tenant/reviews', [
+                'nama_kost' => 'Kost Review Kedaluwarsa',
+                'rating'    => 5,
+                'komentar'  => 'Sangat nyaman',
+            ])
+            ->assertStatus(201);
+
+        $ulasanId = $createRes->json('data.ulasan_id');
+
+        $this->travel(6)->minutes();
+
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->patchJson("/api/tenant/update-reviews/{$ulasanId}", [
+                'nama_kost' => 'Kost Review Kedaluwarsa',
+                'rating'    => 1,
+                'komentar'  => 'Terlambat mengubah',
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($this->penghuni, 'sanctum')
+            ->deleteJson("/api/tenant/delete-reviews/{$ulasanId}")
+            ->assertStatus(422);
     }
 
     public function test_tenant_cannot_access_owner_or_admin_routes(): void
@@ -551,5 +589,131 @@ class KostManagementTest extends TestCase
             'referensi_tipe'  => 'kost',
             'referensi_id'    => $kost->kost_id,
         ]);
+    }
+
+    public function test_owner_cannot_set_verification_status_on_own_kost(): void
+    {
+        $kost = Kost::create([
+            'nama_kost'         => 'Kost Owner Self Verify',
+            'jumlah_kamar'      => 1,
+            'status_kamar'      => 'tersedia',
+            'user_id'           => $this->owner->id,
+            'status_verifikasi' => 'pending',
+        ]);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->patchJson("/api/owner/update-kost/{$kost->kost_id}", [
+                'status_verifikasi' => 'terverifikasi',
+                'catatan_admin'     => 'Approved sendiri',
+            ])
+            ->assertStatus(200);
+
+        $this->assertDatabaseHas('kosts', [
+            'kost_id'           => $kost->kost_id,
+            'status_verifikasi' => 'pending',
+        ]);
+        $this->assertDatabaseMissing('kosts', [
+            'kost_id'           => $kost->kost_id,
+            'status_verifikasi' => 'terverifikasi',
+        ]);
+    }
+
+    public function test_admin_verification_rejects_invalid_status(): void
+    {
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Status Invalid',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $this->owner->id,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/admin/verification-kost/{$kost->kost_id}", [
+                'status' => 'invalid-status',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('status');
+
+        $this->assertDatabaseMissing('kosts', [
+            'kost_id'           => $kost->kost_id,
+            'status_verifikasi' => 'invalid-status',
+        ]);
+    }
+
+    public function test_admin_can_list_kost_categories(): void
+    {
+        $kategori = Kategori::create(['nama_kategori' => 'Kost Putra']);
+        Kost::create([
+            'nama_kost'    => 'Kost Kategori Admin',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $this->owner->id,
+            'kategori_id'  => $kategori->kategori_id,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/view-kost/categories')
+            ->assertStatus(200);
+    }
+
+    public function test_owner_update_kost_without_id_returns_validation_error(): void
+    {
+        $this->actingAs($this->owner, 'sanctum')
+            ->patchJson('/api/owner/update-kost', [
+                'nama_kost' => 'Tanpa ID',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('kost_id');
+    }
+
+    public function test_deleting_kategori_does_not_delete_kosts(): void
+    {
+        $kategori = Kategori::create(['nama_kategori' => 'Kategori Aman']);
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Tetap Ada',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $this->owner->id,
+            'kategori_id'  => $kategori->kategori_id,
+        ]);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->deleteJson("/api/owner/delete-category/{$kategori->kategori_id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseHas('kosts', [
+            'kost_id'     => $kost->kost_id,
+            'kategori_id' => null,
+        ]);
+    }
+
+    public function test_owner_cannot_delete_kost_with_financial_history(): void
+    {
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Punya Tagihan',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $this->owner->id,
+        ]);
+
+        TagihanSewa::create([
+            'nomor_tagihan'        => 'TAG-QA-DELETE-1',
+            'user_id'              => $this->penghuni->id,
+            'kost_id'              => $kost->kost_id,
+            'kamar_nomor'          => '101',
+            'periode_sewa_mulai'   => '2026-12-01',
+            'periode_sewa_selesai' => '2026-12-31',
+            'jatuh_tempo'          => now()->addDays(7),
+            'biaya_sewa'           => 1000000,
+            'total_tagihan'        => 1000000,
+            'status'               => 'menunggu_pembayaran',
+        ]);
+
+        $this->actingAs($this->owner, 'sanctum')
+            ->deleteJson("/api/owner/delete-kost/{$kost->kost_id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('kosts', ['kost_id' => $kost->kost_id]);
+        $this->assertDatabaseHas('tagihan_sewa', ['kost_id' => $kost->kost_id]);
     }
 }

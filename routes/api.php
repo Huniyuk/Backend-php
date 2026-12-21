@@ -116,6 +116,7 @@ $registerApiRoutes = static function (): void {
             // Kost Management
             Route::patch('/verification-kost/{id}', [KostController::class, 'updateStatus']);
 
+            Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
             Route::get('/view-all', [KostController::class, 'viewAll']);
             Route::get('/view-kost/{id}', [KostController::class, 'viewKost']);
             Route::patch('/update-kost', [KostController::class, 'update']);
@@ -136,8 +137,6 @@ $registerApiRoutes = static function (): void {
             // Tenant Management
             Route::get('/tenants', [PenghuniController::class, 'index']);
             Route::get('/tenants/{id}', [PenghuniController::class, 'show']);
-
-            Route::get('/view-kost/categories', [KategoriController::class, 'viewKategoriKost']);
 
             // Category and Facility Management
             Route::post('/add-category', [KategoriController::class, 'store']);
