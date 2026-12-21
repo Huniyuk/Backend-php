@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Models\Kost;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -232,7 +233,11 @@ class AdminUserManagementTest extends TestCase
                 'message' => 'Pengguna berhasil dihapus.',
             ]);
 
-        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertSoftDeleted('users', ['id' => $user->id]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/users/' . $user->id)
+            ->assertStatus(404);
     }
 
     public function test_admin_cannot_delete_own_account(): void
@@ -244,5 +249,61 @@ class AdminUserManagementTest extends TestCase
             ->assertJsonValidationErrors(['user']);
 
         $this->assertDatabaseHas('users', ['id' => $this->admin->id]);
+    }
+
+    public function test_admin_cannot_delete_owner_with_kost(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole(RoleName::OWNER_KOS);
+
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Milik Owner',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $owner->id,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson('/api/admin/users/' . $owner->id)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['user']);
+
+        $this->assertDatabaseHas('users', ['id' => $owner->id]);
+        $this->assertDatabaseHas('kosts', ['kost_id' => $kost->kost_id]);
+    }
+
+    public function test_admin_cannot_delete_tenant_with_invoice(): void
+    {
+        $tenant = User::factory()->create();
+        $tenant->assignRole(RoleName::PENGHUNI_KOS);
+
+        $owner = User::factory()->create();
+        $owner->assignRole(RoleName::OWNER_KOS);
+        $kost = Kost::create([
+            'nama_kost'    => 'Kost Untuk Tagihan',
+            'jumlah_kamar' => 1,
+            'status_kamar' => 'tersedia',
+            'user_id'      => $owner->id,
+        ]);
+
+        \App\Models\TagihanSewa::create([
+            'nomor_tagihan'        => 'TAG-QA-USER-DELETE-1',
+            'user_id'              => $tenant->id,
+            'kost_id'              => $kost->kost_id,
+            'kamar_nomor'          => '101',
+            'periode_sewa_mulai'   => '2026-12-01',
+            'periode_sewa_selesai' => '2026-12-31',
+            'jatuh_tempo'          => now()->addDays(7),
+            'biaya_sewa'           => 1000000,
+            'total_tagihan'        => 1000000,
+            'status'               => 'menunggu_pembayaran',
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson('/api/admin/users/' . $tenant->id)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['user']);
+
+        $this->assertDatabaseHas('users', ['id' => $tenant->id]);
     }
 }

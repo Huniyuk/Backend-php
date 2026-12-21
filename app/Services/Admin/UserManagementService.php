@@ -3,6 +3,8 @@
 namespace App\Services\Admin;
 
 use App\Enums\RoleName;
+use App\Models\OwnerWallet;
+use App\Models\PayoutRequest;
 use App\Models\User;
 use App\Repositories\Interfaces\UserManagementRepositoryInterface;
 use App\Services\Contracts\Admin\UserManagementServiceInterface;
@@ -123,6 +125,19 @@ class UserManagementService implements UserManagementServiceInterface
         if ($user->id === $currentUser->id) {
             throw ValidationException::withMessages([
                 'user' => ['Anda tidak dapat menghapus akun Anda sendiri.'],
+            ]);
+        }
+
+        $hasBusinessData = $user->kosts()->exists()
+            || $user->tagihanSewas()->exists()
+            || $user->laporanKerusakans()->exists()
+            || $user->kostUsers()->exists()
+            || OwnerWallet::query()->where('owner_id', $user->id)->exists()
+            || PayoutRequest::query()->where('owner_id', $user->id)->exists();
+
+        if ($hasBusinessData) {
+            throw ValidationException::withMessages([
+                'user' => ['Akun memiliki data properti atau transaksi sehingga tidak dapat dihapus.'],
             ]);
         }
 
