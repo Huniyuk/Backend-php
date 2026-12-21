@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use App\Enums\RoleName;
 use App\Models\Ulasan;
 use App\Models\User;
+use App\Policies\UlasanPolicy;
 use App\Repositories\Interfaces\KostRepositoryInterface;
 use App\Repositories\Interfaces\UlasanRepositoryInterface;
 use App\Services\Contracts\UlasanServiceInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class UlasanService implements UlasanServiceInterface
@@ -45,6 +48,7 @@ class UlasanService implements UlasanServiceInterface
     {
         /** @var Ulasan $ulasan */
         $ulasan = $this->ulasanRepository->findOrFail($id);
+        $this->ensureWithinEditWindow($user, $ulasan);
         Gate::forUser($user)->authorize('update', $ulasan);
 
         $kost = $this->kostRepository->findByName($data['nama_kost']);
@@ -66,8 +70,31 @@ class UlasanService implements UlasanServiceInterface
     {
         /** @var Ulasan $ulasan */
         $ulasan = $this->ulasanRepository->findOrFail($id);
+        $this->ensureWithinEditWindow($user, $ulasan);
         Gate::forUser($user)->authorize('delete', $ulasan);
 
         return $this->ulasanRepository->delete($ulasan);
+    }
+
+    private function ensureWithinEditWindow(User $user, Ulasan $ulasan): void
+    {
+        if ($user->hasRole(RoleName::ADMIN->value)) {
+            return;
+        }
+
+        if ($ulasan->kost_users_id !== $user->id) {
+            return; // biarkan policy yang memberi pesan 403
+        }
+
+        $batas = $ulasan->created_at?->copy()->addMinutes(UlasanPolicy::EDIT_WINDOW_MINUTES);
+        if ($batas !== null && now()->greaterThan($batas)) {
+            throw ValidationException::withMessages([
+                'ulasan' => [
+                    'Ulasan hanya dapat diubah atau dihapus dalam '
+                    . UlasanPolicy::EDIT_WINDOW_MINUTES
+                    . ' menit setelah dibuat.',
+                ],
+            ]);
+        }
     }
 }
