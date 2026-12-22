@@ -12,6 +12,59 @@
 - [Integrasi FE di laptop lain via ngrok](docs/integrasi-fe-via-ngrok.md)
 - [Login dengan Google](docs/login-google.md)
 
+## Dokumentasi API (Swagger)
+
+Dokumentasi API memakai [l5-swagger](https://github.com/DarkaOnLine/L5-Swagger) dengan anotasi OpenAPI gaya docblock (`/** @OA\... */`) langsung di kode.
+
+- UI Swagger: `/api/documentation`
+- Spesifikasi JSON: `/docs` (hasil generate di `storage/api-docs/api-docs.json`)
+- Generate ulang: `php artisan l5-swagger:generate`
+
+### Di mana anotasinya ditaruh
+
+| Lokasi | Isi |
+|---|---|
+| `app/OpenApi/ApiInfo.php` | `Info`, `Server`, `SecurityScheme` (`sanctum`), `Tag` |
+| `app/OpenApi/SharedSchemas.php` | Schema bersama (`PaginationMeta`, `ValidationError`) & response umum (`Unauthorized`, `Forbidden`, `NotFound`, `ValidationError`) |
+| `app/OpenApi/PayoutSchemas.php` | Schema dompet owner, mutasi, dan pencairan dana |
+| Controller | Operasi endpoint: path, method, parameter, `ref` ke schema, response |
+| FormRequest | `@OA\Schema` untuk request body, mis. `LoginRequest` |
+| API Resource | `@OA\Schema` untuk bentuk response, mis. `UserResource` |
+| Enum | `@OA\Schema` dengan daftar nilai `enum` |
+
+Contoh endpoint di controller (`app/Http/Controllers/Api/Auth/AuthController.php`):
+
+```php
+/**
+ * @OA\Get(
+ *     path="/auth/me",
+ *     tags={"Auth"},
+ *     summary="Profil pengguna yang sedang login",
+ *     security={{"sanctum": {}}},
+ *     @OA\Response(response=200, description="Data profil pengguna."),
+ *     @OA\Response(response=401, ref="#/components/responses/Unauthorized")
+ * )
+ */
+public function me(Request $request): JsonResponse
+```
+
+Untuk endpoint yang butuh token, tambahkan `security={{"sanctum": {}}}`. Request body cukup me-`ref` schema di FormRequest:
+
+```php
+@OA\RequestBody(
+    required=true,
+    @OA\JsonContent(ref="#/components/schemas/LoginRequest")
+)
+```
+
+Docs tidak diregenerate otomatis per request. Setiap kali anotasi berubah, jalankan:
+
+```bash
+php artisan l5-swagger:generate
+```
+
+Baru setelah itu buka `/api/documentation`. Di luar environment `local` halaman docs wajib login (`auth:sanctum`).
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
