@@ -14,6 +14,11 @@ class DashboardController extends Controller
         protected AdminDashboardServiceInterface $dashboardService
     ) {}
 
+    /**
+     *
+     * 
+     */
+
     public function summary(Request $request): JsonResponse
     {
         $limit = (int) $request->query('limit', 10);
