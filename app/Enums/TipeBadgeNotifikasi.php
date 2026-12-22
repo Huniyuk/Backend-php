@@ -2,6 +2,24 @@
 
 namespace App\Enums;
 
+use OpenApi\Attributes as OA;
+
+/**
+ * @OA\Schema(
+ *     schema="TipeBadgeNotifikasi",
+ *     type="string",
+ *     description="Tipe badge notifikasi.",
+ *     enum={
+ *         "jatuh_tempo", "dalam_pengerjaan", "pengumuman_kos", "pengamanan_akun",
+ *         "pembayaran_lunas", "pembayaran_expired", "program_eksklusif", "info_umum",
+ *         "booking_terkirim", "booking_disetujui", "booking_ditolak", "pengingat_sewa",
+ *         "pengingat_review", "laporan_baru", "booking_baru", "dana_masuk",
+ *         "penyewa_menunggak", "withdraw_status", "listing_status", "revisi_pengajuan",
+ *         "pengajuan_ditolak", "owner_baru", "verifikasi_listing", "permintaan_withdraw",
+ *         "error_webhook", "laporan_pelanggaran"
+ *     }
+ * )
+ */
 enum TipeBadgeNotifikasi: string
 {
     // Umum & Penyewa

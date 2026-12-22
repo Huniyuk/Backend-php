@@ -3,7 +3,17 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use OpenApi\Attributes as OA;
 
+/**
+ * @OA\Schema(
+ *     schema="ChangePasswordRequest",
+ *     required={"current_password", "password", "password_confirmation"},
+ *     @OA\Property(property="current_password", type="string", format="password"),
+ *     @OA\Property(property="password", type="string", format="password", minLength=8),
+ *     @OA\Property(property="password_confirmation", type="string", format="password")
+ * )
+ */
 class ChangePasswordRequest extends FormRequest
 {
     public function authorize(): bool

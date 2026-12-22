@@ -2,6 +2,16 @@
 
 namespace App\Enums;
 
+use OpenApi\Attributes as OA;
+
+/**
+ * @OA\Schema(
+ *     schema="MetodePembayaran",
+ *     type="string",
+ *     description="Metode pembayaran yang didukung gateway.",
+ *     enum={"bca_va", "mandiri_va", "bri_va", "bni_va", "qris", "gopay", "shopeepay"}
+ * )
+ */
 enum MetodePembayaran: string
 {
     case BCA_VA = 'bca_va';

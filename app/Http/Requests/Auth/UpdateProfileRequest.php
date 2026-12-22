@@ -6,7 +6,21 @@ use App\Enums\RoleName;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
+use OpenApi\Attributes as OA;
 
+/**
+ * @OA\Schema(
+ *     schema="UpdateProfileRequest",
+ *     @OA\Property(property="name", type="string", maxLength=255),
+ *     @OA\Property(property="email", type="string", format="email", maxLength=255),
+ *     @OA\Property(property="phone_number", type="string", maxLength=25, nullable=true),
+ *     @OA\Property(property="alamat_domisili", type="string", maxLength=500, nullable=true),
+ *     @OA\Property(property="remove_avatar", type="boolean", nullable=true),
+ *     @OA\Property(property="hapus_avatar", type="boolean", nullable=true),
+ *     @OA\Property(property="avatar", type="string", nullable=true, description="File gambar (multipart) atau data URI base64."),
+ *     @OA\Property(property="nama_kos", type="string", maxLength=255, nullable=true, description="Hanya untuk owner.")
+ * )
+ */
 class UpdateProfileRequest extends FormRequest
 {
     protected const AVATAR_ALIASES = [

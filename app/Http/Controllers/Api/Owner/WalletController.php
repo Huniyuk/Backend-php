@@ -15,6 +15,17 @@ class WalletController extends Controller
         protected WalletLedgerServiceInterface $walletLedger
     ) {}
 
+    /**
+     * @OA\Get(
+     *     path="/owner/wallet",
+     *     tags={"Owner Wallet"},
+     *     summary="Informasi dompet owner",
+     *     description="Saldo, total pencairan yang sedang diproses, dan rekening bank tersimpan.",
+     *     security={{"sanctum": {}}},
+     *     @OA\Response(response=200, description="Data dompet owner."),
+     *     @OA\Response(response=401, ref="#/components/responses/Unauthorized")
+     * )
+     */
     public function show(Request $request): JsonResponse
     {
         $wallet = $this->walletLedger->getOrCreateWallet($request->user()->id);
@@ -36,6 +47,19 @@ class WalletController extends Controller
         ], 'Informasi dompet owner berhasil dimuat.');
     }
 
+    /**
+     * @OA\Get(
+     *     path="/owner/mutations",
+     *     tags={"Owner Wallet"},
+     *     summary="Riwayat mutasi dompet owner",
+     *     security={{"sanctum": {}}},
+     *     @OA\Parameter(name="type", in="query", required=false, @OA\Schema(type="string", enum={"credit", "debit"})),
+     *     @OA\Parameter(name="kost_id", in="query", required=false, @OA\Schema(type="string")),
+     *     @OA\Parameter(name="per_page", in="query", required=false, @OA\Schema(type="integer", maximum=100, default=15)),
+     *     @OA\Response(response=200, description="Daftar mutasi (dengan metadata paginasi)."),
+     *     @OA\Response(response=401, ref="#/components/responses/Unauthorized")
+     * )
+     */
     public function mutations(Request $request): JsonResponse
     {
         $wallet = $this->walletLedger->getOrCreateWallet($request->user()->id);
@@ -76,6 +100,18 @@ class WalletController extends Controller
         );
     }
 
+    /**
+     * @OA\Get(
+     *     path="/owner/payouts",
+     *     tags={"Owner Wallet"},
+     *     summary="Daftar pengajuan pencairan dana owner",
+     *     security={{"sanctum": {}}},
+     *     @OA\Parameter(name="status", in="query", required=false, @OA\Schema(type="string", enum={"pending", "approved", "completed", "rejected"})),
+     *     @OA\Parameter(name="per_page", in="query", required=false, @OA\Schema(type="integer", maximum=100, default=15)),
+     *     @OA\Response(response=200, description="Daftar pengajuan pencairan."),
+     *     @OA\Response(response=401, ref="#/components/responses/Unauthorized")
+     * )
+     */
     public function payouts(Request $request): JsonResponse
     {
         $perPage = max(1, min(100, (int) $request->query('per_page', 15)));
@@ -97,6 +133,22 @@ class WalletController extends Controller
         );
     }
 
+    /**
+     * @OA\Post(
+     *     path="/owner/payouts",
+     *     tags={"Owner Wallet"},
+     *     summary="Ajukan pencairan saldo",
+     *     description="Saldo langsung ditahan saat pengajuan dibuat sampai diproses admin.",
+     *     security={{"sanctum": {}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(ref="#/components/schemas/StorePayoutRequest")
+     *     ),
+     *     @OA\Response(response=201, description="Pengajuan pencairan dibuat dan saldo ditahan."),
+     *     @OA\Response(response=422, description="Nominal tidak valid / saldo tidak cukup / rekening belum lengkap."),
+     *     @OA\Response(response=401, ref="#/components/responses/Unauthorized")
+     * )
+     */
     public function storePayout(Request $request): JsonResponse
     {
         $validated = $request->validate([

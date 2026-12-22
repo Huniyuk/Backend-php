@@ -2,6 +2,16 @@
 
 namespace App\Enums;
 
+use OpenApi\Attributes as OA;
+
+/**
+ * @OA\Schema(
+ *     schema="RoleName",
+ *     type="string",
+ *     description="Peran pengguna.",
+ *     enum={"admin", "owner_kos", "penghuni_kos"}
+ * )
+ */
 enum RoleName: string
 {
     case ADMIN = 'admin';

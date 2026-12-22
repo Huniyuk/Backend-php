@@ -3,7 +3,15 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use OpenApi\Attributes as OA;
 
+/**
+ * @OA\Schema(
+ *     schema="ConfirmTwoFactorRequest",
+ *     required={"code"},
+ *     @OA\Property(property="code", type="string", minLength=6, maxLength=6, example="123456")
+ * )
+ */
 class ConfirmTwoFactorRequest extends FormRequest
 {
     public function authorize(): bool

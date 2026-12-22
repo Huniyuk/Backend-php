@@ -2,6 +2,16 @@
 
 namespace App\Enums;
 
+use OpenApi\Attributes as OA;
+
+/**
+ * @OA\Schema(
+ *     schema="KategoriNotifikasi",
+ *     type="string",
+ *     description="Kategori notifikasi.",
+ *     enum={"semua", "tagihan_pembayaran", "info_kamar", "laporan_keluhan", "promo_komunitas", "booking", "properti", "penghuni", "keuangan", "verifikasi", "moderasi"}
+ * )
+ */
 enum KategoriNotifikasi: string
 {
     case SEMUA = 'semua';

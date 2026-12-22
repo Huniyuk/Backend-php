@@ -3,7 +3,17 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use OpenApi\Attributes as OA;
 
+/**
+ * @OA\Schema(
+ *     schema="DisableTwoFactorRequest",
+ *     required={"password"},
+ *     @OA\Property(property="password", type="string", format="password"),
+ *     @OA\Property(property="code", type="string", nullable=true, description="6 digit kode 2FA (atau isi recovery_code)."),
+ *     @OA\Property(property="recovery_code", type="string", nullable=true, description="Kode pemulihan (atau isi code).")
+ * )
+ */
 class DisableTwoFactorRequest extends FormRequest
 {
     public function authorize(): bool

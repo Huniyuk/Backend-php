@@ -3,7 +3,18 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use OpenApi\Attributes as OA;
 
+/**
+ * @OA\Schema(
+ *     schema="ResetPasswordRequest",
+ *     required={"email", "otp", "password", "password_confirmation"},
+ *     @OA\Property(property="email", type="string", format="email"),
+ *     @OA\Property(property="otp", type="string", minLength=6, maxLength=6),
+ *     @OA\Property(property="password", type="string", format="password", minLength=8),
+ *     @OA\Property(property="password_confirmation", type="string", format="password")
+ * )
+ */
 class ResetPasswordRequest extends FormRequest
 {
     public function authorize(): bool

@@ -3,7 +3,17 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use OpenApi\Attributes as OA;
 
+/**
+ * @OA\Schema(
+ *     schema="VerifyTwoFactorLoginRequest",
+ *     required={"two_factor_token"},
+ *     @OA\Property(property="two_factor_token", type="string"),
+ *     @OA\Property(property="code", type="string", nullable=true, description="6 digit kode 2FA (atau isi recovery_code)."),
+ *     @OA\Property(property="recovery_code", type="string", nullable=true, description="Kode pemulihan (atau isi code).")
+ * )
+ */
 class VerifyTwoFactorLoginRequest extends FormRequest
 {
     public function authorize(): bool

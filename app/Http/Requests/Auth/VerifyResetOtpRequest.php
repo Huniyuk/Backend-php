@@ -3,7 +3,16 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use OpenApi\Attributes as OA;
 
+/**
+ * @OA\Schema(
+ *     schema="VerifyResetOtpRequest",
+ *     required={"email", "otp"},
+ *     @OA\Property(property="email", type="string", format="email"),
+ *     @OA\Property(property="otp", type="string", minLength=6, maxLength=6, example="123456")
+ * )
+ */
 class VerifyResetOtpRequest extends FormRequest
 {
     public function authorize(): bool

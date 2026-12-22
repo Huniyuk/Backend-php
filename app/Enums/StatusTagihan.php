@@ -2,6 +2,16 @@
 
 namespace App\Enums;
 
+use OpenApi\Attributes as OA;
+
+/**
+ * @OA\Schema(
+ *     schema="StatusTagihan",
+ *     type="string",
+ *     description="Status tagihan sewa.",
+ *     enum={"menunggu_pembayaran", "sedang_diproses", "lunas", "kadaluarsa", "batal"}
+ * )
+ */
 enum StatusTagihan: string
 {
     case MENUNGGU_PEMBAYARAN = 'menunggu_pembayaran';
