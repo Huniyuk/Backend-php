@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('kost_users', function (Blueprint $table) {
             $table->id();
-            $table->foreignUuid('user_id')->constrained('users','id')->cascadeOnDelete();
+            $table->foreignUlid('user_id')->constrained('users','id')->cascadeOnDelete();
             $table->foreignUuid('kost_id')->constrained('kosts','kost_id')->cascadeOnDelete();
             $table->date('tanggal_masuk')->nullable();
             $table->bigInteger('durasi_bulan')->nullable();
