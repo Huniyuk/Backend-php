@@ -6,6 +6,7 @@ use App\Notifications\ProfileSecurityOtpNotification;
 use App\Notifications\ResetPasswordOtpNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -52,6 +53,17 @@ class User extends Authenticatable
             'two_factor_last_timestamp' => 'integer',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Email selalu disimpan huruf kecil supaya unik dan pencarian konsisten
+     * (Postgres membandingkan string secara case-sensitive).
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => $value === null ? null : mb_strtolower(trim($value)),
+        );
     }
 
     public function hasTwoFactorEnabled(): bool

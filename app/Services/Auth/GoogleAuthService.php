@@ -111,7 +111,9 @@ class GoogleAuthService implements GoogleAuthServiceInterface
         $accessToken = $this->exchangeGoogleCode($code, $googleRedirectUri);
         $profile = $this->fetchGoogleProfile($accessToken);
 
-        $email = trim((string) ($profile['email'] ?? ''));
+        // Samakan dengan penyimpanan (lowercase) agar pencarian email cocok
+        // di Postgres yang case-sensitive.
+        $email = mb_strtolower(trim((string) ($profile['email'] ?? '')));
         if ($email === '' || !filter_var($profile['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             throw new RuntimeException('Email Google belum terverifikasi.');
         }

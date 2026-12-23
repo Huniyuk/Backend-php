@@ -14,9 +14,11 @@ class AuthRepository extends BaseRepository implements AuthRepositoryInterface
 
     public function findByEmail(string $email): ?User
     {
+        // LOWER() agar tetap menemukan email lama yang belum dinormalisasi
+        // dan tidak bergantung pada case (Postgres case-sensitive).
         return $this->model->newQuery()
             ->with('roles')
-            ->where('email', $email)
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($email))])
             ->first();
     }
 

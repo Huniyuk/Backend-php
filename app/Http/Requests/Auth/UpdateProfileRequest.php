@@ -25,6 +25,10 @@ class UpdateProfileRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->email)) {
+            $this->merge(['email' => mb_strtolower(trim($this->email))]);
+        }
+
         foreach (self::AVATAR_ALIASES as $field) {
             if ($field === 'avatar') {
                 continue;

@@ -130,7 +130,7 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
             if (!empty($kategoris)) {
                 $query->where(function (Builder $q) use ($kategoris) {
                     foreach ($kategoris as $kat) {
-                        $q->orWhere('kategori', 'like', "%\"{$kat}\"%")
+                        $q->orWhereLike('kategori', "%\"{$kat}\"%")
                             ->orWhere('kategori', $kat);
                     }
                 });
@@ -140,10 +140,10 @@ class LaporanKerusakanRepository extends BaseRepository implements LaporanKerusa
         if (!empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function (Builder $q) use ($search) {
-                $q->where('nomor_tiket', 'like', "%{$search}%")
-                    ->orWhere('judul', 'like', "%{$search}%")
-                    ->orWhere('deskripsi', 'like', "%{$search}%")
-                    ->orWhere('kamar_nomor', 'like', "%{$search}%");
+                $q->whereLike('nomor_tiket', "%{$search}%")
+                    ->orWhereLike('judul', "%{$search}%")
+                    ->orWhereLike('deskripsi', "%{$search}%")
+                    ->orWhereLike('kamar_nomor', "%{$search}%");
             });
         }
     }

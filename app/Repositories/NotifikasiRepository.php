@@ -87,15 +87,15 @@ class NotifikasiRepository extends BaseRepository implements NotifikasiRepositor
         if (!empty($searchTerm)) {
             $search = '%' . $searchTerm . '%';
             $query->where(function ($q) use ($search) {
-                $q->where('judul', 'like', $search)
-                    ->orWhere('pesan', 'like', $search)
-                    ->orWhere('label_badge', 'like', $search)
-                    ->orWhere('tipe_badge', 'like', $search)
-                    ->orWhere('referensi_nomor', 'like', $search)
-                    ->orWhere('pengirim_nama', 'like', $search)
+                $q->whereLike('judul', $search)
+                    ->orWhereLike('pesan', $search)
+                    ->orWhereLike('label_badge', $search)
+                    ->orWhereLike('tipe_badge', $search)
+                    ->orWhereLike('referensi_nomor', $search)
+                    ->orWhereLike('pengirim_nama', $search)
                     ->orWhereHas('user', function ($uq) use ($search) {
-                        $uq->where('name', 'like', $search)
-                            ->orWhere('email', 'like', $search);
+                        $uq->whereLike('name', $search)
+                            ->orWhereLike('email', $search);
                     });
             });
         }

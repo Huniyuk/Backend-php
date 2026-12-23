@@ -24,26 +24,26 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
         if (!empty($filters['search'])) {
             $search = trim($filters['search']);
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone_number', 'like', "%{$search}%");
+                $q->whereLike('name', "%{$search}%")
+                    ->orWhereLike('email', "%{$search}%")
+                    ->orWhereLike('phone_number', "%{$search}%");
             });
         }
 
         // 2. Pencarian spesifik field jika disediakan
         if (!empty($filters['nama']) || !empty($filters['name'])) {
             $nama = trim($filters['nama'] ?? $filters['name']);
-            $query->where('name', 'like', "%{$nama}%");
+            $query->whereLike('name', "%{$nama}%");
         }
 
         if (!empty($filters['email'])) {
             $email = trim($filters['email']);
-            $query->where('email', 'like', "%{$email}%");
+            $query->whereLike('email', "%{$email}%");
         }
 
         if (!empty($filters['no_hp']) || !empty($filters['phone_number']) || !empty($filters['phone'])) {
             $phone = trim($filters['no_hp'] ?? $filters['phone_number'] ?? $filters['phone']);
-            $query->where('phone_number', 'like', "%{$phone}%");
+            $query->whereLike('phone_number', "%{$phone}%");
         }
 
         // 3. Filter per Peran / Role
@@ -69,9 +69,9 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
         if (!empty($filters['search'])) {
             $search = trim((string) $filters['search']);
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone_number', 'like', "%{$search}%");
+                $q->whereLike('name', "%{$search}%")
+                    ->orWhereLike('email', "%{$search}%")
+                    ->orWhereLike('phone_number', "%{$search}%");
             });
         }
 

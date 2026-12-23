@@ -101,21 +101,21 @@ class TransactionMonitoringService implements TransactionMonitoringServiceInterf
             ));
 
             $query->where(function (Builder $q) use ($search, $matchingMethods): void {
-                $q->where('order_id', 'like', "%{$search}%")
-                    ->orWhere('nomor_va', 'like', "%{$search}%")
-                    ->orWhere('metode_pembayaran', 'like', "%{$search}%")
-                    ->orWhere('bank', 'like', "%{$search}%")
-                    ->orWhere('tipe_pembayaran', 'like', "%{$search}%")
+                $q->whereLike('order_id', "%{$search}%")
+                    ->orWhereLike('nomor_va', "%{$search}%")
+                    ->orWhereLike('metode_pembayaran', "%{$search}%")
+                    ->orWhereLike('bank', "%{$search}%")
+                    ->orWhereLike('tipe_pembayaran', "%{$search}%")
                     ->when($matchingMethods !== [], fn (Builder $mq) => $mq->orWhereIn('metode_pembayaran', $matchingMethods))
                     ->orWhereHas('tagihan', function (Builder $tq) use ($search): void {
-                        $tq->where('nomor_tagihan', 'like', "%{$search}%")
-                            ->orWhere('nomor_invoice', 'like', "%{$search}%")
-                            ->orWhere('kamar_nomor', 'like', "%{$search}%")
+                        $tq->whereLike('nomor_tagihan', "%{$search}%")
+                            ->orWhereLike('nomor_invoice', "%{$search}%")
+                            ->orWhereLike('kamar_nomor', "%{$search}%")
                             ->orWhereHas('user', function (Builder $uq) use ($search): void {
-                                $uq->where('name', 'like', "%{$search}%")
-                                    ->orWhere('email', 'like', "%{$search}%");
+                                $uq->whereLike('name', "%{$search}%")
+                                    ->orWhereLike('email', "%{$search}%");
                             })
-                            ->orWhereHas('kost', fn (Builder $kq) => $kq->where('nama_kost', 'like', "%{$search}%"));
+                            ->orWhereHas('kost', fn (Builder $kq) => $kq->whereLike('nama_kost', "%{$search}%"));
                     });
             });
         }
