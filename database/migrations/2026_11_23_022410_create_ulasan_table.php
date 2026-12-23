@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('ulasan', function (Blueprint $table) {
             $table->uuid('ulasan_id')->primary();
 
-            $table->foreignUuid('kost_users_id')->constrained('users','id')->cascadeOnDelete();
+            $table->foreignUlid('kost_users_id')->constrained('users','id')->cascadeOnDelete();
             $table->foreignUuid('kost_id')->constrained('kosts','kost_id')->cascadeOnDelete();
             $table->bigInteger('rating')->nullable();
             $table->string('komentar')->nullable();
