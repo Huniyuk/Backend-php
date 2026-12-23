@@ -1,0 +1,12 @@
+.env
+.env.*
+.vercel
+.git
+.gitlab-ci.yml
+node_modules
+vendor
+public/build
+public/hot
+storage/logs/*
+storage/framework/*
+bootstrap/cache/*
