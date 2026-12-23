@@ -38,7 +38,24 @@ return [
             'report' => false,
         ],
 
-        'public' => [
+        // Di production (container Vercel) filesystem tidak persisten, jadi
+        // disk public diarahkan ke Supabase Storage lewat protokol S3.
+        'public' => env('PUBLIC_DISK_DRIVER', 'local') === 's3' ? [
+            'driver' => 's3',
+            'key' => env('SUPABASE_S3_ACCESS_KEY_ID'),
+            'secret' => env('SUPABASE_S3_SECRET_ACCESS_KEY'),
+            'region' => env('SUPABASE_S3_REGION', 'us-east-1'),
+            'bucket' => env('SUPABASE_STORAGE_BUCKET', 'huniyuk'),
+            'endpoint' => env(
+                'SUPABASE_S3_ENDPOINT',
+                rtrim(env('SUPABASE_URL', ''), '/').'/storage/v1/s3'
+            ),
+            'use_path_style_endpoint' => true,
+            'url' => rtrim(env('SUPABASE_URL', ''), '/')
+                .'/storage/v1/object/public/'.env('SUPABASE_STORAGE_BUCKET', 'huniyuk'),
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',

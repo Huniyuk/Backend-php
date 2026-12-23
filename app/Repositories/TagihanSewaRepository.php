@@ -111,9 +111,9 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
         if (!empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function (Builder $q) use ($search) {
-                $q->where('nomor_invoice', 'like', "%{$search}%")
-                    ->orWhere('nomor_tagihan', 'like', "%{$search}%")
-                    ->orWhere('kamar_nomor', 'like', "%{$search}%");
+                $q->whereLike('nomor_invoice', "%{$search}%")
+                    ->orWhereLike('nomor_tagihan', "%{$search}%")
+                    ->orWhereLike('kamar_nomor', "%{$search}%");
             });
         }
 
@@ -185,9 +185,9 @@ class TagihanSewaRepository extends BaseRepository implements TagihanSewaReposit
         if (!empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function (Builder $q) use ($search) {
-                $q->where('nomor_tagihan', 'like', "%{$search}%")
-                    ->orWhere('nomor_invoice', 'like', "%{$search}%")
-                    ->orWhere('kamar_nomor', 'like', "%{$search}%");
+                $q->whereLike('nomor_tagihan', "%{$search}%")
+                    ->orWhereLike('nomor_invoice', "%{$search}%")
+                    ->orWhereLike('kamar_nomor', "%{$search}%");
             });
         }
 
