@@ -124,6 +124,10 @@ class TagihanSewa extends Model
 
     public function transaksiTerbaru(): HasOne
     {
-        return $this->hasOne(TransaksiPembayaran::class, 'tagihan_id')->latestOfMany();
+        // Jangan pakai latestOfMany(): ia meng-agregasi primary key (MAX(uuid)),
+        // yang gagal di Postgres ("function max(uuid) does not exist").
+        return $this->hasOne(TransaksiPembayaran::class, 'tagihan_id')
+            ->latest('created_at')
+            ->latest('id');
     }
 }
