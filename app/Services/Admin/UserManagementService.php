@@ -147,4 +147,46 @@ class UserManagementService implements UserManagementServiceInterface
 
         return $this->userRepository->delete($id);
     }
+
+    public function approveOwner(string $id, User $admin, bool $verifyKost = true): User
+    {
+        $user = $this->getUserDetail($id);
+
+        return DB::transaction(function () use ($user, $admin, $verifyKost) {
+            $this->userRepository->update($user, [
+                'account_status'   => 'active',
+                'rejection_reason' => null,
+                'approved_at'      => now(),
+                'approved_by'      => $admin->id,
+            ]);
+
+            if ($verifyKost && $user->kost && $user->kost->status_verifikasi === 'pending') {
+                $user->kost->update([
+                    'status_verifikasi' => 'terverifikasi',
+                ]);
+            }
+
+            return $user->fresh(['roles', 'kost.kategori']);
+        });
+    }
+
+    public function rejectOwner(string $id, User $admin, ?string $reason = null): User
+    {
+        $user = $this->getUserDetail($id);
+
+        return DB::transaction(function () use ($user, $reason) {
+            $this->userRepository->update($user, [
+                'account_status'   => 'rejected',
+                'rejection_reason' => $reason !== null && trim($reason) !== ''
+                    ? trim($reason)
+                    : 'Pendaftaran ditolak oleh admin.',
+                'approved_at'      => null,
+                'approved_by'      => null,
+            ]);
+
+            $user->tokens()->delete();
+
+            return $user->fresh(['roles', 'kost.kategori']);
+        });
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\Enums\RoleName;
+use App\Models\Kategori;
 use App\Models\User;
 use App\Repositories\Interfaces\AuthRepositoryInterface;
 use App\Services\Contracts\Auth\AuthServiceInterface;
@@ -41,6 +42,53 @@ class AuthService implements AuthServiceInterface
         });
     }
 
+    public function registerOwner(array $data): array
+    {
+        return DB::transaction(function () use ($data) {
+            /** @var User $user */
+            $user = $this->authRepository->create([
+                'name'            => $data['name'],
+                'email'           => $data['email'],
+                'phone_number'    => $data['phone_number'],
+                'alamat_domisili' => $data['alamat_domisili'] ?? null,
+                'password'        => $data['password'],
+                'account_status'  => 'pending_approval',
+            ]);
+            $user->assignRole(RoleName::OWNER_KOS);
+
+            $kategoriId = null;
+            if (!empty($data['nama_kategori'])) {
+                $kategori = Kategori::query()->firstOrCreate([
+                    'nama_kategori' => trim((string) $data['nama_kategori']),
+                ]);
+                $kategoriId = $kategori->kategori_id;
+            }
+
+            $jumlahKamar = (int) $data['jumlah_kamar'];
+            $user->kost()->create([
+                'nama_kost'         => trim((string) $data['nama_kost']),
+                'alamat'            => trim((string) $data['alamat']),
+                'jumlah_kamar'      => $jumlahKamar,
+                'sisa_kamar'        => $jumlahKamar,
+                'status_kamar'      => 'tersedia',
+                'harga'             => (int) $data['harga'],
+                'deskripsi'         => $data['deskripsi'] ?? null,
+                'kategori_id'       => $kategoriId,
+                'latitude'          => (float) $data['latitude'],
+                'longitude'         => (float) $data['longitude'],
+                'status_verifikasi' => 'pending',
+            ]);
+
+            $user->load(['roles', 'kost.kategori']);
+
+            return [
+                'user'              => $user,
+                'role'              => $user->getRoleNames()->first(),
+                'requires_approval' => true,
+            ];
+        });
+    }
+
     public function login(array $credentials): array
     {
         $user = $this->authRepository->findByEmail($credentials['email']);
@@ -48,6 +96,22 @@ class AuthService implements AuthServiceInterface
         if (!$user || !Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Kredensial yang diberikan tidak cocok dengan data kami.'],
+            ]);
+        }
+
+        if ($user->isPendingApproval()) {
+            throw ValidationException::withMessages([
+                'email' => ['Akun pemilik kos Anda masih menunggu persetujuan admin. Anda baru dapat masuk setelah admin mengonfirmasi pendaftaran.'],
+            ]);
+        }
+
+        if ($user->isRejected()) {
+            $reason = trim((string) ($user->rejection_reason ?? ''));
+            $msg = $reason !== ''
+                ? "Pendaftaran pemilik kos Anda ditolak: {$reason}"
+                : 'Pendaftaran pemilik kos Anda ditolak oleh admin.';
+            throw ValidationException::withMessages([
+                'email' => [$msg],
             ]);
         }
 

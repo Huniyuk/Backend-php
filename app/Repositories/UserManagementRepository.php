@@ -18,7 +18,7 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
     public function getAllUsers(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $perPage = min(max($perPage, 1), 100);
-        $query = $this->model->newQuery()->with(['roles', 'kost'])->latest();
+        $query = $this->model->newQuery()->with(['roles', 'kost.kategori'])->latest();
 
         // 1. Pencarian umum (Nama, Email, No. HP)
         if (!empty($filters['search'])) {
@@ -56,6 +56,11 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
             };
 
             $query->whereHas('roles', fn ($q) => $q->where('name', $mappedRole));
+        }
+
+        // 4. Filter status persetujuan akun
+        if (!empty($filters['account_status']) && !in_array($filters['account_status'], ['semua', 'all'], true)) {
+            $query->where('account_status', trim((string) $filters['account_status']));
         }
 
         return $query->paginate($perPage);
@@ -124,11 +129,16 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
             ->whereHas('roles', fn ($q) => $q->where('name', RoleName::ADMIN->value))
             ->count();
 
+        $pendingApprovalCount = $this->model->newQuery()
+            ->where('account_status', 'pending_approval')
+            ->count();
+
         return [
-            'penyewa_aktif'  => $penyewaCount,
-            'pemilik_owner'  => $ownerCount,
-            'total_admin'    => $adminCount,
-            'total_akun'     => $totalAkun,
+            'penyewa_aktif'    => $penyewaCount,
+            'pemilik_owner'    => $ownerCount,
+            'total_admin'      => $adminCount,
+            'total_akun'       => $totalAkun,
+            'pending_approval' => $pendingApprovalCount,
             // Alias ramah frontend
             'penghuni_kos'   => $penyewaCount,
             'owner_kos'      => $ownerCount,
@@ -137,7 +147,7 @@ class UserManagementRepository extends BaseRepository implements UserManagementR
         ];
     }
 
-    public function findById(string $id, array $relations = ['roles', 'kost']): ?Model
+    public function findById(string $id, array $relations = ['roles', 'kost.kategori']): ?Model
     {
         return $this->model->newQuery()
             ->with($relations)

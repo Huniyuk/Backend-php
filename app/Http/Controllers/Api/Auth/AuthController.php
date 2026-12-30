@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\RegisterOwnerRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\UpdateProfileRequest;
@@ -30,6 +31,16 @@ class AuthController extends Controller
             'user'  => new UserResource($result['user']),
             'token' => $result['token'],
         ], 'Registrasi berhasil.', 201);
+    }
+
+    public function registerOwner(RegisterOwnerRequest $request): JsonResponse
+    {
+        $result = $this->authService->registerOwner($request->validated());
+
+        return $this->successResponse([
+            'user'              => new UserResource($result['user']),
+            'requires_approval' => true,
+        ], 'Pendaftaran pemilik kos berhasil dikirim dan menunggu persetujuan admin.', 201);
     }
 
     public function login(LoginRequest $request): JsonResponse

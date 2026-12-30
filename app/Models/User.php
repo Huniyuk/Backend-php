@@ -31,6 +31,10 @@ class User extends Authenticatable
         'alamat_domisili',
         'avatar',
         'password',
+        'account_status',
+        'rejection_reason',
+        'approved_at',
+        'approved_by',
         'password_reset_otp',
         'password_reset_otp_expires_at',
         'security_otp',
@@ -45,6 +49,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'approved_at' => 'datetime',
             'password_reset_otp_expires_at' => 'datetime',
             'security_otp_expires_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
@@ -69,6 +74,16 @@ class User extends Authenticatable
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return ($this->account_status ?? 'active') === 'pending_approval';
+    }
+
+    public function isRejected(): bool
+    {
+        return ($this->account_status ?? 'active') === 'rejected';
     }
 
     public function kost(): HasOne

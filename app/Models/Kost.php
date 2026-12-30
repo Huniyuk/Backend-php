@@ -23,6 +23,8 @@ class Kost extends Model
         'jumlah_kamar',
         'status_kamar',
         'alamat',
+        'latitude',
+        'longitude',
         'harga',
         'biaya_listrik_air',
         'biaya_kebersihan_keamanan',
@@ -42,6 +44,8 @@ class Kost extends Model
         return [
             'jumlah_kamar'              => 'integer',
             'sisa_kamar'                => 'integer',
+            'latitude'                  => 'float',
+            'longitude'                 => 'float',
             'harga'                     => 'integer',
             'biaya_listrik_air'         => 'integer',
             'biaya_kebersihan_keamanan' => 'integer',

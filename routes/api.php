@@ -38,6 +38,9 @@ $registerApiRoutes = static function (): void {
         Route::post('/register', [AuthController::class, 'register'])
             ->middleware('throttle:30,1');
 
+        Route::post('/register-owner', [AuthController::class, 'registerOwner'])
+            ->middleware('throttle:30,1');
+
         Route::post('/login', [AuthController::class, 'login'])
             ->middleware('throttle:30,1');
 
@@ -154,6 +157,8 @@ $registerApiRoutes = static function (): void {
 
                 Route::get('/{user}', [UserController::class, 'show']);
                 Route::match(['put', 'post'], '/{user}', [UserController::class, 'update']);
+                Route::patch('/{user}/approve', [UserController::class, 'approve']);
+                Route::patch('/{user}/reject', [UserController::class, 'reject']);
                 Route::delete('/{user}', [UserController::class, 'destroy']);
 
             });

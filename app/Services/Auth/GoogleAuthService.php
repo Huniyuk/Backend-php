@@ -148,6 +148,21 @@ class GoogleAuthService implements GoogleAuthServiceInterface
             ]);
         }
 
+        if ($user->isPendingApproval()) {
+            throw ValidationException::withMessages([
+                'code' => ['Akun pemilik kos Anda masih menunggu persetujuan admin. Anda baru dapat masuk setelah admin mengonfirmasi pendaftaran.'],
+            ]);
+        }
+
+        if ($user->isRejected()) {
+            $reason = trim((string) ($user->rejection_reason ?? ''));
+            throw ValidationException::withMessages([
+                'code' => [$reason !== ''
+                    ? "Pendaftaran pemilik kos Anda ditolak: {$reason}"
+                    : 'Pendaftaran pemilik kos Anda ditolak oleh admin.'],
+            ]);
+        }
+
         if ($user->hasTwoFactorEnabled()) {
             return $this->twoFactorAuth->createLoginChallenge($user);
         }

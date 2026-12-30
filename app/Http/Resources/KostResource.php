@@ -43,6 +43,8 @@ class KostResource extends JsonResource
             'biaya_kebersihan_keamanan' => $this->biaya_kebersihan_keamanan ?? 0,
             'kapasitas_per_kamar'       => $this->kapasitas_per_kamar ?? 1,
             'alamat'                    => $this->alamat,
+            'latitude'                  => $this->latitude,
+            'longitude'                 => $this->longitude,
             'jumlah_kamar'              => $ringkasanKamar['jumlah_kamar'],
             'sisa_kamar'                => $ringkasanKamar['sisa_kamar'],
             'kamar_kosong'              => $ringkasanKamar['kamar_kosong'],

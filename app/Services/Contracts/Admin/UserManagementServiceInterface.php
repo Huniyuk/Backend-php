@@ -22,5 +22,9 @@ interface UserManagementServiceInterface
 
     public function updateUser(string $id, array $data, ?UploadedFile $avatar = null): User;
 
+    public function approveOwner(string $id, User $admin, bool $verifyKost = true): User;
+
+    public function rejectOwner(string $id, User $admin, ?string $reason = null): User;
+
     public function deleteUser(string $id, User $currentUser): bool;
 }
