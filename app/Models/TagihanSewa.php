@@ -124,8 +124,6 @@ class TagihanSewa extends Model
 
     public function transaksiTerbaru(): HasOne
     {
-        return $this->hasOne(TransaksiPembayaran::class, 'tagihan_id')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id');
+        return $this->hasOne(TransaksiPembayaran::class, 'tagihan_id')->latestOfMany();
     }
 }
