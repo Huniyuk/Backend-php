@@ -9,5 +9,9 @@
     },
     "rewrites": [
         { "source": "/(.*)", "destination": { "service": "app" } }
+    ],
+    "crons": [
+        { "path": "/api/cron/generate-tagihan", "schedule": "0 18 * * *" },
+        { "path": "/api/cron/reminder-wa", "schedule": "0 2 * * *" }
     ]
 }

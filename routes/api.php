@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Auth\TwoFactorAuthController;
 use App\Http\Controllers\Api\Billing\MidtransWebhookController;
 use App\Http\Controllers\Api\Billing\TagihanController;
 use App\Http\Controllers\Api\Contact\ContactController;
+use App\Http\Controllers\Api\Cron\CronController;
 use App\Http\Controllers\Api\Kos\FasilitasController;
 use App\Http\Controllers\Api\Kos\InformasiController;
 use App\Http\Controllers\Api\Kos\KamarController;
@@ -422,6 +423,15 @@ $registerApiRoutes = static function (): void {
     // Public Contact Form
     Route::post('/contact', [ContactController::class, 'store'])
         ->middleware('throttle:5,1');
+
+    /*
+    |--------------------------------------------------------------------------
+    | 7. CRON (dipanggil Vercel Cron dengan header Authorization: Bearer CRON_SECRET)
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/cron/reminder-wa', [CronController::class, 'reminderWa']);
+    Route::get('/cron/generate-tagihan', [CronController::class, 'generateTagihan']);
 
 };
 
